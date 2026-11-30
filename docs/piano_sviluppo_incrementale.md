@@ -45,7 +45,7 @@ flowchart LR
 - **La Tua Bancarella** con **Cassette di Legno** potenziabili (Banco `Lv. 1→4`: da 3 a 9 cassette; Cassette `Lv. 1→4`: da 6 a 20 prodotti).
 - **Domanda & Offerta giornaliera** (`0.75×` / `1.0×` / `1.3×` / `1.6×` con saturazione), **Clienti NPC** che comprano sia dal vivo in piazza sia a fine giornata (nel Riepilogo Serale), **Negozio Semi di Nonno Piero** (con rete **anti-soft-lock**), **Banco Riparazioni di Mastro Bruno** e vendita d'emergenza all'ingrosso (`80%`) da Gina.
 
-### `v0.3c` — Rimedi Clima (`Costruisci` `1×1`) & Concimi Mirati `N / P / K`
+### `v0.3c` ✅ — Rimedi Clima (`Costruisci` `1×1`) & Concimi Mirati `N / P / K`
 - Modalità `Costruisci` sul Campo (già salvata da `SaveManager`): **Telo TNT**, **Campana di Vetro** (protezione gelo + velocità) e **Irrigatore Base (`3×3`)**.
 - **Concimi semplici per `N-P-K`** (*Concime Foglie `N`*, *Concime Radici `P`*, *Concime Frutti / Cenere `K`*).
 

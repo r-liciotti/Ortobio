@@ -51,6 +51,7 @@ func _make_default_cell(x: int, y: int) -> Dictionary:
 		"fertilized": false,
 		"waterlogged_days": 0,
 		"grass_variant": variant,
+		"structure": "",
 		"crop": {},
 	}
 	_sync_fertility(cell)
@@ -102,6 +103,7 @@ func _normalize_cell(raw_cell: Dictionary, fallback_x: int = 0, fallback_y: int 
 		"fertilized": bool(raw_cell.get("fertilized", false)),
 		"waterlogged_days": maxi(0, int(raw_cell.get("waterlogged_days", 0))),
 		"grass_variant": int(raw_cell.get("grass_variant", (cx * 7 + cy * 13) % 3)),
+		"structure": str(raw_cell.get("structure", "")),
 		"crop": crop_dict,
 	}
 	_sync_fertility(cell)
@@ -267,6 +269,8 @@ func apply_rake(x: int, y: int) -> Dictionary:
 	var cell := get_cell(x, y)
 	if not cell["crop"].is_empty():
 		return {"ok": false, "reason": "crop_present"}
+	if str(cell.get("structure", "")) == "irrigatore_base":
+		return {"ok": false, "reason": "structure_present"}
 	if int(cell["soil_state"]) != SoilState.VANGATO:
 		return {"ok": false, "reason": "needs_spade"}
 	var cost := get_energy_cost("rake")
@@ -290,7 +294,7 @@ func apply_water(x: int, y: int, weather_type: String = "sole") -> Dictionary:
 	return {"ok": true, "energy_cost": cost}
 
 
-func apply_compost(x: int, y: int) -> Dictionary:
+func apply_compost(x: int, y: int, custom_delta: Dictionary = {}) -> Dictionary:
 	if not is_valid(x, y):
 		return {"ok": false, "reason": "out_of_bounds"}
 	var cell := get_cell(x, y)
@@ -299,14 +303,47 @@ func apply_compost(x: int, y: int) -> Dictionary:
 	var cost := get_energy_cost("compost")
 	if not _consume_energy(cost):
 		return {"ok": false, "reason": "no_energy"}
-	var soil_cfg: Dictionary = config.get("soil", {})
-	var default_compost: Dictionary = {"n": 22.0, "p": 18.0, "k": 18.0}
-	var delta: Dictionary = soil_cfg.get("compost_delta", default_compost)
+	var delta: Dictionary = custom_delta
 	if delta.is_empty():
-		delta = default_compost
+		var soil_cfg: Dictionary = config.get("soil", {})
+		var default_compost: Dictionary = {"n": 22.0, "p": 18.0, "k": 18.0}
+		delta = soil_cfg.get("compost_delta", default_compost)
+		if delta.is_empty():
+			delta = default_compost
 	_apply_npk_delta(cell, delta, 0.0, 100.0)
 	cell["fertilized"] = true
-	return {"ok": true, "energy_cost": cost}
+	return {"ok": true, "energy_cost": cost, "npk_delta": delta}
+
+
+func place_structure(x: int, y: int, structure_id: String) -> Dictionary:
+	## Places a 1x1 farm structure (telo_tnt, campana_vetro, irrigatore_base).
+	if not is_valid(x, y):
+		return {"ok": false, "reason": "out_of_bounds"}
+	if structure_id not in ["telo_tnt", "campana_vetro", "irrigatore_base"]:
+		return {"ok": false, "reason": "unknown_structure"}
+	var cell := get_cell(x, y)
+	if not str(cell.get("structure", "")).is_empty():
+		return {"ok": false, "reason": "structure_present"}
+	if structure_id == "irrigatore_base":
+		if not cell["crop"].is_empty():
+			return {"ok": false, "reason": "crop_present"}
+	else:
+		if int(cell["soil_state"]) == SoilState.INCOLTO:
+			return {"ok": false, "reason": "untilled"}
+	cell["structure"] = structure_id
+	return {"ok": true, "structure_id": structure_id, "energy_cost": 0}
+
+
+func remove_structure(x: int, y: int) -> Dictionary:
+	## Removes a placed 1x1 structure and returns its id so the caller can refund it to inventory.
+	if not is_valid(x, y):
+		return {"ok": false, "reason": "out_of_bounds"}
+	var cell := get_cell(x, y)
+	var sid: String = str(cell.get("structure", ""))
+	if sid.is_empty():
+		return {"ok": false, "reason": "no_structure"}
+	cell["structure"] = ""
+	return {"ok": true, "structure_id": sid}
 
 
 func apply_probe(x: int, y: int) -> Dictionary:
@@ -337,6 +374,8 @@ func plant_seed(x: int, y: int, crop_id: String) -> Dictionary:
 	var cell := get_cell(x, y)
 	if int(cell["soil_state"]) != SoilState.RASTRELLATO:
 		return {"ok": false, "reason": "needs_rake"}
+	if str(cell.get("structure", "")) == "irrigatore_base":
+		return {"ok": false, "reason": "structure_blocks_crop"}
 	if not cell["crop"].is_empty():
 		return {"ok": false, "reason": "crop_present"}
 	cell["crop"] = {
@@ -411,9 +450,9 @@ func clear_withered_or_harvest(x: int, y: int) -> Dictionary:
 	}
 
 
-func evaluate_crop_thermal_status(crop_def: Dictionary, weather: Dictionary) -> Dictionary:
+func evaluate_crop_thermal_status(crop_def: Dictionary, weather: Dictionary, structure_id: String = "") -> Dictionary:
 	## Shared thermal evaluation used by both daily growth and TileInspector UI.
-	## Heat never stresses or kills crops (only slows growth if above optimal range).
+	## Supports v0.3c climate structures (telo_tnt & campana_vetro).
 	var temp_cfg: Dictionary = crop_def.get("temp", {})
 	var t_min := float(weather.get("temp_min", 10.0))
 	var t_max := float(weather.get("temp_max", 20.0))
@@ -423,10 +462,23 @@ func evaluate_crop_thermal_status(crop_def: Dictionary, weather: Dictionary) -> 
 	var opt_min := float(temp_cfg.get("optimal_min", 12.0))
 	var opt_max := float(temp_cfg.get("optimal_max", 24.0))
 
-	if t_min < crit_min:
+	var frost_shield: float = 0.0
+	var warmth_bonus: float = 0.0
+	if structure_id == "telo_tnt":
+		frost_shield = 4.5
+		warmth_bonus = 2.0
+	elif structure_id == "campana_vetro":
+		frost_shield = 9.0
+		warmth_bonus = 3.5
+
+	var eff_t_min: float = t_min + frost_shield
+	var eff_t_avg: float = t_avg + (warmth_bonus if t_avg < opt_min else 0.0)
+
+	if eff_t_min < crit_min:
 		return {"f_temp": 0.0, "status": "frost", "label": "Critico (Gelo)"}
-	if t_avg >= opt_min and t_avg <= opt_max:
-		return {"f_temp": 1.0, "status": "optimal", "label": "Ottimale"}
+	if eff_t_avg >= opt_min and eff_t_avg <= opt_max:
+		var lbl := "Ottimale (Protetto)" if frost_shield > 0.0 and (t_min < crit_min or t_avg < opt_min) else "Ottimale"
+		return {"f_temp": 1.0, "status": "optimal", "label": lbl}
 	return {"f_temp": 0.5, "status": "suboptimal", "label": "Sub-ottimale (Lenta)"}
 
 
@@ -454,7 +506,23 @@ func simulate_day_step(weather: Dictionary) -> Dictionary:
 		"crops_ready": 0,
 		"crops_stressed": 0,
 		"crops_withered": 0,
+		"sprinkler_watered": 0,
 	}
+
+	# 0. Automatic morning 3x3 irrigation from placed sprinklers (never waterlogs!)
+	var sprinkler_targets: Dictionary = {}
+	for scell: Dictionary in cells:
+		if str(scell.get("structure", "")) == "irrigatore_base":
+			var sx: int = int(scell["x"])
+			var sy: int = int(scell["y"])
+			for dy: int in range(-1, 2):
+				for dx: int in range(-1, 2):
+					if dx == 0 and dy == 0:
+						continue
+					var nx: int = sx + dx
+					var ny: int = sy + dy
+					if is_valid(nx, ny):
+						sprinkler_targets[ny * width + nx] = true
 
 	for cell in cells:
 		var m := float(cell["moisture"])
@@ -464,6 +532,13 @@ func simulate_day_step(weather: Dictionary) -> Dictionary:
 			m = clampf(m + 10.0, 0.0, 100.0)
 		else:
 			m = clampf(m - evap, 0.0, 100.0)
+
+		var cell_idx: int = int(cell["y"]) * width + int(cell["x"])
+		if sprinkler_targets.has(cell_idx) and int(cell["soil_state"]) != SoilState.INCOLTO:
+			var target_m: float = minf(78.0, m + 55.0)
+			if target_m > m:
+				m = target_m
+				summary["sprinkler_watered"] = int(summary["sprinkler_watered"]) + 1
 		cell["moisture"] = m
 
 		if m > wet_thresh:
@@ -507,13 +582,15 @@ func simulate_day_step(weather: Dictionary) -> Dictionary:
 
 		crop["days_alive"] = int(crop.get("days_alive", 0)) + 1
 
-		var thermal := evaluate_crop_thermal_status(crop_def, weather)
+		var sid: String = str(cell.get("structure", ""))
+		var thermal := evaluate_crop_thermal_status(crop_def, weather, sid)
 		var f_temp := float(thermal["f_temp"])
 		var thermal_status := str(thermal["status"])
 
-		# Check germination minimum on stage 0 seeds
+		# Check germination minimum on stage 0 seeds (telo_tnt / campana_vetro warm the seedbed!)
 		var germ_min := float(crop_def.get("temp", {}).get("germination_min", 5.0))
-		if float(crop["growth_days_acc"]) <= 0.01 and t_max < germ_min and f_temp > 0.0:
+		var eff_t_max: float = t_max + (4.0 if sid == "campana_vetro" else (2.0 if sid == "telo_tnt" else 0.0))
+		if float(crop["growth_days_acc"]) <= 0.01 and eff_t_max < germ_min and f_temp > 0.0:
 			f_temp = 0.0
 			thermal_status = "cold_dormant"
 
@@ -546,7 +623,8 @@ func simulate_day_step(weather: Dictionary) -> Dictionary:
 			continue
 
 		if not bool(crop.get("harvest_ready", false)):
-			var advance := 1.0 * f_temp * f_water * f_soil
+			var struct_speed: float = 1.20 if sid == "campana_vetro" else 1.0
+			var advance := 1.0 * f_temp * f_water * f_soil * struct_speed
 			crop["growth_days_acc"] = float(crop["growth_days_acc"]) + advance
 			if advance > 0.0:
 				summary["crops_grown"] += 1

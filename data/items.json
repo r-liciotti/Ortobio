@@ -46,7 +46,62 @@
       "category": "amendment",
       "stackable": true,
       "tool_action": "compost",
+      "npk_delta": { "n": 22, "p": 18, "k": 18 },
       "icon": "res://assets/ui/icon_compost.png"
+    },
+    {
+      "id": "concime_n",
+      "name": "Concime Foglie (N)",
+      "category": "amendment",
+      "stackable": true,
+      "tool_action": "compost",
+      "npk_delta": { "n": 40, "p": 4, "k": 4 },
+      "icon": "res://assets/ui/icon_concime_n.png"
+    },
+    {
+      "id": "concime_p",
+      "name": "Concime Radici (P)",
+      "category": "amendment",
+      "stackable": true,
+      "tool_action": "compost",
+      "npk_delta": { "n": 4, "p": 40, "k": 4 },
+      "icon": "res://assets/ui/icon_concime_p.png"
+    },
+    {
+      "id": "concime_k",
+      "name": "Concime Frutti (K)",
+      "category": "amendment",
+      "stackable": true,
+      "tool_action": "compost",
+      "npk_delta": { "n": 4, "p": 4, "k": 40 },
+      "icon": "res://assets/ui/icon_concime_k.png"
+    },
+    {
+      "id": "telo_tnt",
+      "name": "Telo TNT",
+      "category": "structure",
+      "stackable": true,
+      "tool_action": "build",
+      "structure_id": "telo_tnt",
+      "icon": "res://assets/ui/icon_telo_tnt.png"
+    },
+    {
+      "id": "campana_vetro",
+      "name": "Campana di Vetro",
+      "category": "structure",
+      "stackable": true,
+      "tool_action": "build",
+      "structure_id": "campana_vetro",
+      "icon": "res://assets/ui/icon_campana_vetro.png"
+    },
+    {
+      "id": "irrigatore_base",
+      "name": "Irrigatore (3x3)",
+      "category": "structure",
+      "stackable": true,
+      "tool_action": "build",
+      "structure_id": "irrigatore_base",
+      "icon": "res://assets/ui/icon_irrigatore_base.png"
     },
     {
       "id": "seed_ravanello",

@@ -331,6 +331,42 @@ func get_seed_shop_catalog(crops_db: Dictionary) -> Array[Dictionary]:
 		"price": 12,
 		"seasons": ["primavera", "estate", "autunno", "inverno"],
 	})
+	list.append({
+		"item_id": "concime_n",
+		"name": "Concime Foglie (+40 N)",
+		"price": 14,
+		"seasons": ["primavera", "estate", "autunno", "inverno"],
+	})
+	list.append({
+		"item_id": "concime_p",
+		"name": "Concime Radici (+40 P)",
+		"price": 14,
+		"seasons": ["primavera", "estate", "autunno", "inverno"],
+	})
+	list.append({
+		"item_id": "concime_k",
+		"name": "Concime Frutti (+40 K)",
+		"price": 14,
+		"seasons": ["primavera", "estate", "autunno", "inverno"],
+	})
+	list.append({
+		"item_id": "telo_tnt",
+		"name": "Telo TNT (Anti-Gelo +4.5°)",
+		"price": 22,
+		"seasons": ["primavera", "estate", "autunno", "inverno"],
+	})
+	list.append({
+		"item_id": "campana_vetro",
+		"name": "Campana Vetro (+9° / +20%)",
+		"price": 45,
+		"seasons": ["primavera", "estate", "autunno", "inverno"],
+	})
+	list.append({
+		"item_id": "irrigatore_base",
+		"name": "Irrigatore Base (3x3 Auto)",
+		"price": 60,
+		"seasons": ["primavera", "estate", "autunno", "inverno"],
+	})
 	return list
 
 

@@ -1,6 +1,6 @@
 class_name BackpackPanel
 extends PanelContainer
-## Modal backpack & hotbar manager with drag-and-drop, tap-to-swap, tool repair, and v0.2b test actions.
+## Modal backpack & hotbar manager with drag-and-drop, tap-to-swap, tool repair, and save action.
 
 
 class SlotButton extends Button:
@@ -31,10 +31,7 @@ signal closed
 signal inventory_changed
 signal eat_requested(container: String, index: int)
 signal repair_requested(container: String, index: int)
-signal sell_crops_requested
-signal refill_seeds_requested
 signal save_requested
-signal reset_requested
 
 var _inv: InventoryManager = null
 var _crops_db: Dictionary = {}
@@ -175,23 +172,10 @@ func _build_ui() -> void:
 	action_row.add_theme_constant_override("separation", 5)
 	vbox.add_child(action_row)
 
-	var sell_btn: Button = _make_action_button("Vendi Raccolti", "gold")
-	sell_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sell_btn.pressed.connect(func() -> void: sell_crops_requested.emit())
-	action_row.add_child(sell_btn)
-
-	var refill_btn: Button = _make_action_button("+Semi Test", "green")
-	refill_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	refill_btn.pressed.connect(func() -> void: refill_seeds_requested.emit())
-	action_row.add_child(refill_btn)
-
-	var save_btn: Button = _make_action_button("Salva", "parchment")
+	var save_btn: Button = _make_action_button("Salva Partita", "parchment")
+	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_btn.pressed.connect(func() -> void: save_requested.emit())
 	action_row.add_child(save_btn)
-
-	var reset_btn: Button = _make_action_button("Reset", "red")
-	reset_btn.pressed.connect(func() -> void: reset_requested.emit())
-	action_row.add_child(reset_btn)
 
 
 func _make_action_button(txt: String, variant: String = "parchment") -> Button:

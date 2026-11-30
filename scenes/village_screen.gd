@@ -5,6 +5,7 @@ extends Control
 ## smooth camera follow, and parked mini-tractor at the north road).
 
 const BackpackPanelScript := preload("res://ui/backpack_panel.gd")
+const CreativeModalScript := preload("res://ui/creative_modal.gd")
 const MarketModalsScript := preload("res://ui/market_modals.gd")
 const Lighting25DScript := preload("res://core/lighting_25d.gd")
 const VILLAGE_ATLAS_PATH := "res://assets/tiles/village_atlas.png"
@@ -1109,7 +1110,6 @@ var _window_lights: Array[PointLight2D] = []
 var _forge_light: PointLight2D = null
 var _stall_light: PointLight2D = null
 var _light_time: float = 0.0
-var _time_btn: Button
 var _dialog_panel: PanelContainer
 var _dialog_title: Label
 var _dialog_body: Label
@@ -1117,6 +1117,7 @@ var _dialog_action_btn: Button
 var _dialog_action_cb: Callable = Callable()
 var _market_modals: MarketModalsScript
 var _backpack_panel: BackpackPanelScript
+var _creative_modal: CreativeModalScript
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _toast_timer: float = 0.0
@@ -1125,20 +1126,9 @@ var _toast_timer: float = 0.0
 func _ready() -> void:
 	SceneManager.current_screen = "village"
 	SceneManager.reset_modal_pauses()
-	# Quick test helper: ensure player has fresh harvested crops to test the Market Stall immediately
-	var has_crops: bool = false
-	for cid: String in ["ravanello", "pomodoro", "cavolo_verza", "piselli"]:
-		if GameState.inventory.get_total_item_count(cid) > 0:
-			has_crops = true
-			break
-	if not has_crops and GameState.market.get_total_stocked_items() == 0:
-		GameState.inventory.add_item("ravanello", 8)
-		GameState.inventory.add_item("pomodoro", 6)
-		GameState.inventory.add_item("cavolo_verza", 4)
-		GameState.inventory.add_item("piselli", 6)
 	_build_layout()
 	_refresh_state()
-	_show_toast("Benvenuto al Villaggio! Hai ortaggi freschi nello Zaino per testare la Bancarella.")
+	_show_toast("Benvenuto al Villaggio!")
 
 
 func _build_layout() -> void:
@@ -1153,7 +1143,12 @@ func _build_layout() -> void:
 	_top_bar.set_screen_mode("map")
 	_top_bar.field_pressed.connect(func() -> void: SceneManager.go_to("field", true))
 	_top_bar.house_pressed.connect(func() -> void: SceneManager.go_to("house"))
-	_top_bar.time_cycle_pressed.connect(_on_cycle_time_of_day)
+	_top_bar.creative_pressed.connect(func() -> void:
+		_dialog_panel.visible = false
+		_backpack_panel.visible = false
+		_market_modals.visible = false
+		_creative_modal.open_modal()
+	)
 	root_vbox.add_child(_top_bar)
 
 	var area := Control.new()
@@ -1241,7 +1236,6 @@ func _build_layout() -> void:
 	_backpack_panel.closed.connect(func() -> void: _backpack_panel.visible = false)
 	_backpack_panel.eat_requested.connect(_on_backpack_eat)
 	_backpack_panel.repair_requested.connect(_on_backpack_repair)
-	_backpack_panel.sell_crops_requested.connect(_on_backpack_sell)
 	_backpack_panel.save_requested.connect(func() -> void:
 		SaveManager.save_game(GameState)
 		_show_toast("Partita salvata!")
@@ -1256,6 +1250,26 @@ func _build_layout() -> void:
 			_show_toast(msg)
 	)
 	area.add_child(_market_modals)
+
+	# Temporary Creative Mode Modal (test catalog + helpers)
+	_creative_modal = CreativeModalScript.new()
+	_creative_modal.state_updated.connect(func(msg: String) -> void:
+		_refresh_state()
+		if not msg.is_empty():
+			_show_toast(msg)
+	)
+	_creative_modal.sleep_requested.connect(func() -> void:
+		GameState.advance_day(true)
+		_refresh_state()
+		_show_toast("Nuovo giorno! %s G.%d" % [GameState.time_weather.get_season_label(), GameState.time_weather.day_in_season])
+	)
+	_creative_modal.reset_requested.connect(func() -> void:
+		SaveManager.delete_save()
+		GameState.new_game()
+		_refresh_state()
+		_show_toast("Nuova partita avviata!")
+	)
+	area.add_child(_creative_modal)
 
 	# Toast banner
 	_toast_panel = PanelContainer.new()
@@ -1299,10 +1313,6 @@ func _build_layout() -> void:
 	var map_btn := _make_btn("Mappa Valle", Color(0.26, 0.52, 0.32))
 	map_btn.pressed.connect(func() -> void: SceneManager.go_to("map"))
 	hbox.add_child(map_btn)
-
-	_time_btn = _make_btn("Luce: Mattina", Color(0.28, 0.36, 0.56))
-	_time_btn.pressed.connect(_on_cycle_time_of_day)
-	hbox.add_child(_time_btn)
 
 
 func _build_radial_light_texture() -> Texture2D:
@@ -1462,16 +1472,6 @@ func _update_25d_lighting() -> void:
 		_forge_light.energy = (0.65 + lamp_base * 0.55) + sin(_light_time * 11.0) * 0.14
 	if _stall_light != null:
 		_stall_light.energy = maxf(0.12, lamp_base * 0.85 + flicker * 0.4)
-	if _time_btn != null:
-		_time_btn.text = "Luce: %s" % phase_label
-
-
-func _on_cycle_time_of_day() -> void:
-	if GameState.time_weather == null:
-		return
-	var label: String = GameState.time_weather.cycle_time_of_day_for_test()
-	_refresh_state()
-	_show_toast("Luce 2.5D: %s" % label)
 
 
 func _make_btn(txt: String, bg: Color) -> Button:
@@ -1610,11 +1610,6 @@ func _on_backpack_repair(container: String, index: int) -> void:
 		_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
 		_refresh_state()
 		_show_toast("%s riparato (-%d €)!" % [str(item_def.get("name", item_id)), actual_cost])
-
-
-func _on_backpack_sell() -> void:
-	_on_backpack_sell_wholesale()
-	_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
 
 
 func _show_toast(msg: String) -> void:

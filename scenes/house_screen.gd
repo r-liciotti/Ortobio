@@ -5,6 +5,7 @@ extends Control
 ## animated 3-frame fireplace, chair sitting, Wall Barometer, Evening Summary, and Backpack.
 
 const BackpackPanelScript := preload("res://ui/backpack_panel.gd")
+const CreativeModalScript := preload("res://ui/creative_modal.gd")
 const EveningSummaryPanelScript := preload("res://ui/evening_summary_panel.gd")
 const Lighting25DScript := preload("res://core/lighting_25d.gd")
 const HOUSE_ATLAS_PATH := "res://assets/tiles/house_atlas.png"
@@ -562,6 +563,7 @@ var _barometer_tomorrow_lbl: Label
 var _barometer_tip_lbl: Label
 var _summary_panel: EveningSummaryPanelScript
 var _backpack_panel: BackpackPanelScript
+var _creative_modal: CreativeModalScript
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _toast_timer: float = 0.0
@@ -586,11 +588,10 @@ func _build_layout() -> void:
 	_top_bar.set_screen_mode("house")
 	_top_bar.map_pressed.connect(func() -> void: SceneManager.go_to("map"))
 	_top_bar.field_pressed.connect(func() -> void: SceneManager.go_to("field", true))
-	_top_bar.time_cycle_pressed.connect(func() -> void:
-		if GameState.time_weather != null:
-			var lbl: String = GameState.time_weather.cycle_time_of_day_for_test()
-			_refresh_state()
-			_show_toast("Luce Casa 2.5D: %s" % lbl)
+	_top_bar.creative_pressed.connect(func() -> void:
+		_barometer_card.visible = false
+		_backpack_panel.visible = false
+		_creative_modal.open_modal()
 	)
 	root_vbox.add_child(_top_bar)
 
@@ -678,11 +679,19 @@ func _build_layout() -> void:
 	_backpack_panel.closed.connect(func() -> void: _backpack_panel.visible = false)
 	_backpack_panel.eat_requested.connect(_on_backpack_eat_requested)
 	_backpack_panel.repair_requested.connect(_on_backpack_repair_requested)
-	_backpack_panel.sell_crops_requested.connect(_on_backpack_sell_crops_requested)
-	_backpack_panel.refill_seeds_requested.connect(_on_backpack_refill_seeds_requested)
 	_backpack_panel.save_requested.connect(_on_backpack_save_requested)
-	_backpack_panel.reset_requested.connect(_on_backpack_reset_requested)
 	room_area.add_child(_backpack_panel)
+
+	# Temporary Creative Mode Modal (test catalog + helpers)
+	_creative_modal = CreativeModalScript.new()
+	_creative_modal.state_updated.connect(func(msg: String) -> void:
+		_refresh_state()
+		if not msg.is_empty():
+			_show_toast(msg)
+	)
+	_creative_modal.sleep_requested.connect(_on_sleep_in_bed)
+	_creative_modal.reset_requested.connect(_on_backpack_reset_requested)
+	room_area.add_child(_creative_modal)
 
 	# Toast banner
 	_toast_panel = PanelContainer.new()
@@ -941,34 +950,6 @@ func _on_backpack_repair_requested(container: String, index: int) -> void:
 		_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
 		_refresh_state()
 		_show_toast("%s riparato (-%d €)!" % [str(item_def.get("name", item_id)), actual_cost])
-
-
-func _on_backpack_sell_crops_requested() -> void:
-	var res: Dictionary = GameState.inventory.sell_all_crops()
-	var sold_count: int = int(res.get("sold_count", 0))
-	var earned: int = int(res.get("earned", 0))
-	if sold_count <= 0:
-		_show_toast("Nessun raccolto da vendere nello Zaino.")
-		return
-	GameState.coins += earned
-	GameState.record_coins_delta(earned)
-	GameState.sync_state_to_field(GameState.get_active_field())
-	SaveManager.save_game(GameState)
-	_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
-	_refresh_state()
-	_show_toast("Venduti %d raccolti (+%d €)!" % [sold_count, earned])
-
-
-func _on_backpack_refill_seeds_requested() -> void:
-	var added_total: int = 0
-	for key: Variant in GameState.items_db.keys():
-		var item_id: String = str(key)
-		var item_def: Dictionary = GameState.items_db[item_id]
-		var cat: String = str(item_def.get("category", ""))
-		if cat == "seed" or item_id == "compost":
-			added_total += GameState.inventory.add_item(item_id, 10)
-	_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
-	_show_toast("+10 Semi e Compost aggiunti!" if added_total > 0 else "Zaino pieno!")
 
 
 func _on_backpack_save_requested() -> void:

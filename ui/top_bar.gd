@@ -1,20 +1,18 @@
 class_name TopBar
 extends PanelContainer
 ## Authentic Stardew Valley-style golden parchment HUD header:
-## Season/Day, pixel Weather icon + temp, clickable Clock plaque, recessed Gold Coin trough,
+## Season/Day, pixel Weather icon + temp, Clock plaque, recessed Gold Coin trough,
 ## dynamic green->yellow->red Energy meter with E badge, and tactile parchment nav buttons.
 
-signal sleep_pressed
-signal season_cycle_pressed
-signal time_cycle_pressed
 signal map_pressed
 signal field_pressed
 signal house_pressed
+signal creative_pressed
 
 var _season_label: Label
 var _weather_icon: TextureRect
 var _weather_label: Label
-var _clock_btn: Button
+var _clock_label: Label
 var _coins_label: Label
 var _field_label: Label
 var _energy_bar: ProgressBar
@@ -23,8 +21,7 @@ var _energy_label: Label
 var _map_btn: Button
 var _field_btn: Button
 var _house_btn: Button
-var _season_btn: Button
-var _sleep_btn: Button
+var _creative_btn: Button
 
 
 func _init() -> void:
@@ -64,12 +61,13 @@ func _build_ui() -> void:
 	_weather_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	weather_box.add_child(_weather_label)
 
-	_clock_btn = Button.new()
-	_clock_btn.text = "06:00"
-	_clock_btn.tooltip_text = "Tocca per cambiare fascia oraria (Mattina / Giorno / Tramonto / Notte)"
-	StardewUI.style_button(_clock_btn, "parchment", 11, 7.0, 2.0)
-	_clock_btn.pressed.connect(func() -> void: time_cycle_pressed.emit())
-	row1.add_child(_clock_btn)
+	var clock_well := PanelContainer.new()
+	clock_well.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	clock_well.add_theme_stylebox_override("panel", StardewUI.make_subpanel(6.0, 6.0, 2.0, 2.0))
+	row1.add_child(clock_well)
+
+	_clock_label = _make_ink_label("06:00", StardewUI.INK_PRIMARY, 11)
+	clock_well.add_child(_clock_label)
 
 	# Iconic Stardew recessed Gold Coin box
 	var coin_well := PanelContainer.new()
@@ -153,23 +151,16 @@ func _build_ui() -> void:
 	_house_btn.visible = false
 	row2.add_child(_house_btn)
 
-	_season_btn = _make_compact_button("Stag. >", "parchment")
-	_season_btn.tooltip_text = "Cambia stagione per testare colture fuori stagione"
-	_season_btn.pressed.connect(func() -> void: season_cycle_pressed.emit())
-	row2.add_child(_season_btn)
-
-	_sleep_btn = _make_compact_button("Dormi", "gold")
-	_sleep_btn.tooltip_text = "Passa al giorno successivo e apri il Riepilogo"
-	_sleep_btn.pressed.connect(func() -> void: sleep_pressed.emit())
-	row2.add_child(_sleep_btn)
+	_creative_btn = _make_compact_button("Creativa", "gold")
+	_creative_btn.tooltip_text = "Menu provvisorio di test: ottieni oggetti, semi e strumenti"
+	_creative_btn.pressed.connect(func() -> void: creative_pressed.emit())
+	row2.add_child(_creative_btn)
 
 
 func set_screen_mode(mode: String) -> void:
 	_map_btn.visible = (mode == "house")
 	_field_btn.visible = (mode == "map" or mode == "house")
 	_house_btn.visible = (mode == "map")
-	_season_btn.visible = (mode == "field")
-	_sleep_btn.visible = (mode == "field")
 
 
 func _make_ink_label(txt: String, col: Color, size_px: int = 12) -> Label:
@@ -194,7 +185,7 @@ func update_state(tw: TimeWeatherManager, sim: GridSimulation, coins_val: int = 
 		var t_min: int = int(tw.temp_min)
 		var t_max: int = int(tw.temp_max)
 		_weather_label.text = "%d° (%d°/%d°)" % [t_cur, t_min, t_max]
-		_clock_btn.text = tw.get_formatted_time()
+		_clock_label.text = tw.get_formatted_time()
 		var wt: String = str(tw.weather_type)
 		if wt == "pioggia":
 			_weather_icon.texture = StardewUI.load_hud_icon("weather_rain")

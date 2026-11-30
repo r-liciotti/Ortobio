@@ -27,6 +27,11 @@ const CROP_ROWS := {
 	"piselli": 3,
 	"trifoglio": 4,
 }
+const STRUCTURE_COLS := {
+	"telo_tnt": 0,
+	"campana_vetro": 1,
+	"irrigatore_base": 2,
+}
 const ACTION_SHEET_ROWS := {
 	"spade": 1,
 	"rake": 2,
@@ -53,6 +58,7 @@ var time_weather: TimeWeatherManager = null
 var atlas_tex: Texture2D
 var soil_tex: Texture2D
 var crops_tex: Texture2D
+var structures_tex: Texture2D
 var farmer_tex: Texture2D
 var cloud_tex: Texture2D
 var village_deco_tex: Texture2D
@@ -108,6 +114,7 @@ func _ready() -> void:
 		_load_pixel_texture("res://assets/tiles/village_atlas_n.png")
 	)
 	crops_tex = Lighting25DScript.build_auto_lit_texture(_load_pixel_texture("res://assets/tiles/crops_atlas.png"), 1.6, "cylindrical", 16, 0)
+	structures_tex = _load_pixel_texture("res://assets/tiles/structures_atlas.png")
 	farmer_tex = Lighting25DScript.build_auto_lit_texture(_load_pixel_texture("res://assets/tiles/farmer_sheet.png"), 1.4, "cylindrical", int(FARMER_W), 0)
 	cloud_tex = _load_pixel_texture("res://assets/tiles/cloud_shadows.png")
 	_tractor_tex = Lighting25DScript.build_auto_lit_texture(_load_pixel_texture("res://assets/tiles/tractor.png"), 1.8, "cylindrical", 32, 0)
@@ -775,34 +782,44 @@ func _draw() -> void:
 		for x in range(simulation.width):
 			var cell := simulation.get_cell(x, y)
 			var crop: Dictionary = cell["crop"]
-			if crop.is_empty():
+			var sid: String = str(cell.get("structure", ""))
+			if crop.is_empty() and sid.is_empty():
 				continue
 
-			var crop_id := str(crop["crop_id"])
-			var row_idx := int(CROP_ROWS.get(crop_id, 0))
-			var stage := int(crop.get("stage", 0))
-			var crop_src := Rect2(stage * TILE_SIZE, row_idx * CROP_H, TILE_SIZE, CROP_H)
-			if stage >= 1:
-				var gust: float = _get_wind_gust(float(x), float(y))
-				var shear_amp: float = 0.05 + 0.014 * float(mini(stage, 4))
-				var shear: float = gust * shear_amp
-				var base_pos := Vector2((float(x) + 0.5) * TILE_SIZE, float(y) * TILE_SIZE + 14.0)
-				var local_dst := Rect2(-TILE_SIZE * 0.5, CROP_Y_OFFSET - 14.0, TILE_SIZE, CROP_H)
-				draw_set_transform_matrix(Transform2D(Vector2(1.0, 0.0), Vector2(shear, 1.0), base_pos))
-				draw_texture_rect_region(crops_tex, local_dst, crop_src)
-				draw_set_transform_matrix(Transform2D.IDENTITY)
-			else:
-				var crop_dst := Rect2(x * TILE_SIZE, y * TILE_SIZE + CROP_Y_OFFSET, TILE_SIZE, CROP_H)
-				draw_texture_rect_region(crops_tex, crop_dst, crop_src)
-
 			var tile_pos := Vector2(x * TILE_SIZE, y * TILE_SIZE)
-			var stress := str(crop.get("stress_reason", ""))
-			if bool(crop.get("harvest_ready", false)):
-				draw_texture_rect_region(atlas_tex, Rect2(tile_pos, Vector2(TILE_SIZE, TILE_SIZE)), _tile_src(3, 1))
-			elif stress == "frost":
-				draw_texture_rect_region(atlas_tex, Rect2(tile_pos + Vector2(8, -2), Vector2(8, 8)), _tile_src(1, 1))
-			elif stress == "dry":
-				draw_texture_rect_region(atlas_tex, Rect2(tile_pos + Vector2(8, -2), Vector2(8, 8)), _tile_src(0, 1))
+			if not crop.is_empty():
+				var crop_id := str(crop["crop_id"])
+				var row_idx := int(CROP_ROWS.get(crop_id, 0))
+				var stage := int(crop.get("stage", 0))
+				var crop_src := Rect2(stage * TILE_SIZE, row_idx * CROP_H, TILE_SIZE, CROP_H)
+				if stage >= 1 and sid.is_empty():
+					var gust: float = _get_wind_gust(float(x), float(y))
+					var shear_amp: float = 0.05 + 0.014 * float(mini(stage, 4))
+					var shear: float = gust * shear_amp
+					var base_pos := Vector2((float(x) + 0.5) * TILE_SIZE, float(y) * TILE_SIZE + 14.0)
+					var local_dst := Rect2(-TILE_SIZE * 0.5, CROP_Y_OFFSET - 14.0, TILE_SIZE, CROP_H)
+					draw_set_transform_matrix(Transform2D(Vector2(1.0, 0.0), Vector2(shear, 1.0), base_pos))
+					draw_texture_rect_region(crops_tex, local_dst, crop_src)
+					draw_set_transform_matrix(Transform2D.IDENTITY)
+				else:
+					var crop_dst := Rect2(x * TILE_SIZE, y * TILE_SIZE + CROP_Y_OFFSET, TILE_SIZE, CROP_H)
+					draw_texture_rect_region(crops_tex, crop_dst, crop_src)
+
+			# Draw v0.3c 1x1 Structure (sprinkler on tile, translucent fleece/glass cloche over crop!)
+			if not sid.is_empty() and structures_tex != null and STRUCTURE_COLS.has(sid):
+				var s_col: int = int(STRUCTURE_COLS[sid])
+				var s_src := Rect2(s_col * TILE_SIZE, 0.0, TILE_SIZE, CROP_H)
+				var s_dst := Rect2(x * TILE_SIZE, y * TILE_SIZE + CROP_Y_OFFSET, TILE_SIZE, CROP_H)
+				draw_texture_rect_region(structures_tex, s_dst, s_src)
+
+			if not crop.is_empty():
+				var stress := str(crop.get("stress_reason", ""))
+				if bool(crop.get("harvest_ready", false)):
+					draw_texture_rect_region(atlas_tex, Rect2(tile_pos, Vector2(TILE_SIZE, TILE_SIZE)), _tile_src(3, 1))
+				elif stress == "frost":
+					draw_texture_rect_region(atlas_tex, Rect2(tile_pos + Vector2(8, -2), Vector2(8, 8)), _tile_src(1, 1))
+				elif stress == "dry":
+					draw_texture_rect_region(atlas_tex, Rect2(tile_pos + Vector2(8, -2), Vector2(8, 8)), _tile_src(0, 1))
 
 		if y == farmer_row and farmer_tex != null:
 			_draw_farmer()
@@ -811,8 +828,18 @@ func _draw() -> void:
 	if not farmer_drawn and farmer_tex != null:
 		_draw_farmer()
 
-	# Pass 3: Selected tile highlight (Explore inspector)
+	# Pass 3: Selected tile highlight + 3x3 sprinkler coverage preview
 	if selected_tile.x >= 0 and selected_tile.y >= 0:
+		var sel_cell := simulation.get_cell(selected_tile.x, selected_tile.y)
+		if str(sel_cell.get("structure", "")) == "irrigatore_base":
+			for dy: int in range(-1, 2):
+				for dx: int in range(-1, 2):
+					if dx == 0 and dy == 0:
+						continue
+					var nx: int = selected_tile.x + dx
+					var ny: int = selected_tile.y + dy
+					if simulation.is_valid(nx, ny):
+						draw_rect(Rect2(nx * TILE_SIZE + 1, ny * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2), Color(0.35, 0.78, 0.98, 0.24), true)
 		var sel_dst := Rect2(selected_tile.x * TILE_SIZE, selected_tile.y * TILE_SIZE, TILE_SIZE, TILE_SIZE)
 		draw_texture_rect_region(atlas_tex, sel_dst, _tile_src(4, 1))
 

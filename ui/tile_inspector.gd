@@ -17,6 +17,7 @@ var _npk_k_label: Label
 var _npk_tip_label: Label
 var _crop_label: Label
 var _thermal_label: Label
+var _structure_label: Label
 
 
 func _init() -> void:
@@ -102,6 +103,13 @@ func _build_ui() -> void:
 	_thermal_label.add_theme_color_override("font_color", StardewUI.INK_GOLD)
 	_thermal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_thermal_label)
+
+	_structure_label = Label.new()
+	_structure_label.add_theme_font_size_override("font_size", 11)
+	_structure_label.add_theme_color_override("font_color", StardewUI.INK_BLUE)
+	_structure_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_structure_label.visible = false
+	vbox.add_child(_structure_label)
 
 
 func _make_npk_bar_item(initial_txt: String, fill_color: Color, label_ink: Color) -> Dictionary:
@@ -230,7 +238,8 @@ func inspect_cell(cell: Dictionary, sim: GridSimulation, tw: TimeWeatherManager)
 			_crop_label.text = "%s — Crescita %d%% (%.1f/%.0f gg) | Salute %d%%" % [c_name, pct, acc, target, hp]
 			_crop_label.add_theme_color_override("font_color", StardewUI.INK_GREEN)
 
-		var therm: Dictionary = sim.evaluate_crop_thermal_status(def, tw.get_weather_snapshot())
+		var sid_cell: String = str(cell.get("structure", ""))
+		var therm: Dictionary = sim.evaluate_crop_thermal_status(def, tw.get_weather_snapshot(), sid_cell)
 		var opt_min: int = int(def.get("temp", {}).get("optimal_min", 10))
 		var opt_max: int = int(def.get("temp", {}).get("optimal_max", 24))
 		_thermal_label.text = "Clima oggi: %s (Ideale %d-%d°C)" % [str(therm["label"]), opt_min, opt_max]
@@ -242,5 +251,18 @@ func inspect_cell(cell: Dictionary, sim: GridSimulation, tw: TimeWeatherManager)
 		else:
 			_thermal_label.add_theme_color_override("font_color", StardewUI.INK_RED)
 		_thermal_label.visible = true
+
+	var sid: String = str(cell.get("structure", ""))
+	if sid == "telo_tnt":
+		_structure_label.text = "Struttura: Telo TNT (+4.5°C anti-gelo · Vanga per rimuovere)"
+		_structure_label.visible = true
+	elif sid == "campana_vetro":
+		_structure_label.text = "Struttura: Campana di Vetro (+9°C gelo, +20% crescita · Vanga per rimuovere)"
+		_structure_label.visible = true
+	elif sid == "irrigatore_base":
+		_structure_label.text = "Struttura: Irrigatore Base (innaffia 3x3 ogni mattina · Vanga per rimuovere)"
+		_structure_label.visible = true
+	else:
+		_structure_label.visible = false
 
 	visible = true

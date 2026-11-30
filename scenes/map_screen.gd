@@ -4,6 +4,7 @@ extends Control
 ## interactive valley landmarks, and SceneManager smart pause.
 
 const BackpackPanelScript := preload("res://ui/backpack_panel.gd")
+const CreativeModalScript := preload("res://ui/creative_modal.gd")
 const WORLD_MAP_PATH := "res://assets/tiles/world_map.png"
 
 
@@ -312,6 +313,7 @@ class WorldMapView extends Control:
 var _top_bar: TopBar
 var _map_view: WorldMapView
 var _backpack_panel: BackpackPanelScript
+var _creative_modal: CreativeModalScript
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _toast_timer: float = 0.0
@@ -341,6 +343,10 @@ func _build_layout() -> void:
 	_top_bar.set_screen_mode("map")
 	_top_bar.field_pressed.connect(func() -> void: SceneManager.go_to("field", true))
 	_top_bar.house_pressed.connect(func() -> void: SceneManager.go_to("house"))
+	_top_bar.creative_pressed.connect(func() -> void:
+		_backpack_panel.visible = false
+		_creative_modal.open_modal()
+	)
 	root_vbox.add_child(_top_bar)
 
 	var map_area := Control.new()
@@ -402,11 +408,23 @@ func _build_layout() -> void:
 	_backpack_panel.closed.connect(func() -> void: _backpack_panel.visible = false)
 	_backpack_panel.eat_requested.connect(_on_backpack_eat_requested)
 	_backpack_panel.repair_requested.connect(_on_backpack_repair_requested)
-	_backpack_panel.sell_crops_requested.connect(_on_backpack_sell_crops_requested)
-	_backpack_panel.refill_seeds_requested.connect(_on_backpack_refill_seeds_requested)
 	_backpack_panel.save_requested.connect(_on_backpack_save_requested)
-	_backpack_panel.reset_requested.connect(_on_backpack_reset_requested)
 	map_area.add_child(_backpack_panel)
+
+	# Temporary Creative Mode Modal (test catalog + helpers)
+	_creative_modal = CreativeModalScript.new()
+	_creative_modal.state_updated.connect(func(msg: String) -> void:
+		_refresh_state()
+		if not msg.is_empty():
+			_show_toast(msg)
+	)
+	_creative_modal.sleep_requested.connect(func() -> void:
+		GameState.advance_day(true)
+		_refresh_state()
+		_show_toast("Nuovo giorno! %s G.%d" % [GameState.time_weather.get_season_label(), GameState.time_weather.day_in_season])
+	)
+	_creative_modal.reset_requested.connect(_on_backpack_reset_requested)
+	map_area.add_child(_creative_modal)
 
 	# Toast banner
 	_toast_panel = PanelContainer.new()
@@ -681,34 +699,6 @@ func _on_backpack_repair_requested(container: String, index: int) -> void:
 		_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
 		_refresh_state()
 		_show_toast("%s riparato (-%d €)!" % [str(item_def.get("name", item_id)), actual_cost])
-
-
-func _on_backpack_sell_crops_requested() -> void:
-	var res: Dictionary = GameState.inventory.sell_all_crops()
-	var sold_count: int = int(res.get("sold_count", 0))
-	var earned: int = int(res.get("earned", 0))
-	if sold_count <= 0:
-		_show_toast("Nessun raccolto da vendere nello Zaino.")
-		return
-	GameState.coins += earned
-	GameState.record_coins_delta(earned)
-	GameState.sync_state_to_field(GameState.get_active_field())
-	SaveManager.save_game(GameState)
-	_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
-	_refresh_state()
-	_show_toast("Venduti %d raccolti (+%d €)!" % [sold_count, earned])
-
-
-func _on_backpack_refill_seeds_requested() -> void:
-	var added_total: int = 0
-	for key: Variant in GameState.items_db.keys():
-		var item_id: String = str(key)
-		var item_def: Dictionary = GameState.items_db[item_id]
-		var cat: String = str(item_def.get("category", ""))
-		if cat == "seed" or item_id == "compost":
-			added_total += GameState.inventory.add_item(item_id, 10)
-	_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
-	_show_toast("+10 Semi e Compost aggiunti!" if added_total > 0 else "Zaino pieno!")
 
 
 func _on_backpack_save_requested() -> void:

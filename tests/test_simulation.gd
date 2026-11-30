@@ -382,3 +382,60 @@ func _run_all() -> void:
 	_assert(float(sh_dusk.get("skew_x", 0.0)) > 0.9, "Sunset shadow skew_x leans East (> 0.9)")
 	_assert(float(sh_dawn.get("scale_y", 0.0)) > float(sh_noon.get("scale_y", 99.0)), "Dawn shadow scale_y is longer than noon scale_y")
 	_assert(float(sh_dusk.get("scale_y", 0.0)) > float(sh_noon.get("scale_y", 99.0)), "Sunset shadow scale_y is longer than noon scale_y")
+
+	# 16. v0.3c Targeted NPK Fertilizers, 1x1 Climate Structures & 3x3 Auto-Sprinkler
+	var sim_v3c := GridSimulation.new(cfg, crops)
+	sim_v3c.apply_spade(2, 2)
+	sim_v3c.apply_rake(2, 2)
+	var c_npk: Dictionary = sim_v3c.get_cell(2, 2)
+	c_npk["n"] = 20.0
+	c_npk["p"] = 20.0
+	c_npk["k"] = 20.0
+	var r_fn: Dictionary = sim_v3c.apply_compost(2, 2, {"n": 40.0, "p": 4.0, "k": 4.0})
+	_assert(bool(r_fn.get("ok", false)) and is_equal_approx(float(c_npk["n"]), 60.0) and is_equal_approx(float(c_npk["p"]), 24.0), "Targeted Concime N boosts N by +40")
+
+	# Telo TNT & Campana di Vetro frost protection + Campana growth speed boost
+	sim_v3c.apply_spade(0, 0)
+	sim_v3c.apply_rake(0, 0)
+	sim_v3c.plant_seed(0, 0, "pomodoro")
+	sim_v3c.apply_spade(1, 0)
+	sim_v3c.apply_rake(1, 0)
+	sim_v3c.plant_seed(1, 0, "pomodoro")
+	var p_tnt: Dictionary = sim_v3c.place_structure(0, 0, "telo_tnt")
+	var p_cloche: Dictionary = sim_v3c.place_structure(1, 0, "campana_vetro")
+	_assert(bool(p_tnt.get("ok", false)) and bool(p_cloche.get("ok", false)), "Telo TNT and Campana di Vetro can be placed over planted soil")
+
+	# Cold spring night (3C min, 16C max -> tomato critical_min is 6C, so unprotected would freeze; both TNT & Cloche shield it!)
+	tw.set_weather_override("sole", 3.0, 16.0)
+	sim_v3c.get_cell(0, 0)["moisture"] = 60.0
+	sim_v3c.get_cell(1, 0)["moisture"] = 60.0
+	sim_v3c.simulate_day_step(tw.get_weather_snapshot())
+	var acc_tnt: float = float(sim_v3c.get_cell(0, 0)["crop"]["growth_days_acc"])
+	var acc_cloche: float = float(sim_v3c.get_cell(1, 0)["crop"]["growth_days_acc"])
+	_assert(acc_tnt > 0.0 and str(sim_v3c.get_cell(0, 0)["crop"]["stress_reason"]) != "frost", "Telo TNT shields tomato from 3C cold night")
+	_assert(acc_cloche > acc_tnt, "Campana di Vetro grows tomato faster (+20% & stronger warmth) than Telo TNT")
+
+	# 3x3 Auto-Sprinkler waters all 8 surrounding tilled tiles without waterlogging
+	for yy: int in range(4, 7):
+		for xx: int in range(4, 7):
+			if xx == 5 and yy == 5:
+				continue
+			sim_v3c.apply_spade(xx, yy)
+			sim_v3c.get_cell(xx, yy)["moisture"] = 10.0
+	var p_spr: Dictionary = sim_v3c.place_structure(5, 5, "irrigatore_base")
+	_assert(bool(p_spr.get("ok", false)), "Irrigatore Base placed on free center cell")
+	var block_seed: Dictionary = sim_v3c.plant_seed(5, 5, "ravanello")
+	_assert(not bool(block_seed.get("ok", false)), "Cannot plant seed on Irrigatore Base cell")
+	tw.set_weather_override("sole", 14.0, 22.0)
+	var spr_sum: Dictionary = sim_v3c.simulate_day_step(tw.get_weather_snapshot())
+	_assert(int(spr_sum.get("sprinkler_watered", 0)) == 8, "Irrigatore Base automatically waters all 8 adjacent tilled cells")
+	_assert(float(sim_v3c.get_cell(4, 4)["moisture"]) >= 50.0 and float(sim_v3c.get_cell(4, 4)["moisture"]) <= 78.0, "Sprinkler moisture is healthy and never waterlogs")
+
+	# Serialization round-trip preserves structures + removal refunds structure_id
+	var saved_v3c: Dictionary = sim_v3c.to_dict()
+	var sim_v3c_loaded := GridSimulation.new(cfg, crops)
+	sim_v3c_loaded.from_dict(saved_v3c)
+	_assert(str(sim_v3c_loaded.get_cell(1, 0).get("structure", "")) == "campana_vetro", "to_dict/from_dict preserves campana_vetro")
+	_assert(str(sim_v3c_loaded.get_cell(5, 5).get("structure", "")) == "irrigatore_base", "to_dict/from_dict preserves irrigatore_base")
+	var rm_spr: Dictionary = sim_v3c_loaded.remove_structure(5, 5)
+	_assert(bool(rm_spr.get("ok", false)) and str(rm_spr.get("structure_id", "")) == "irrigatore_base", "remove_structure returns irrigatore_base id for inventory refund")

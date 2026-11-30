@@ -3,6 +3,7 @@ extends Control
 ## Main vertical field screen integrating GameState, 6-slot Hotbar, BackpackPanel, free farmer movement, and touch controls.
 
 const BackpackPanelScript := preload("res://ui/backpack_panel.gd")
+const CreativeModalScript := preload("res://ui/creative_modal.gd")
 const EveningSummaryPanelScript := preload("res://ui/evening_summary_panel.gd")
 const Lighting25DScript := preload("res://core/lighting_25d.gd")
 const TILE_SIZE := 16.0
@@ -24,6 +25,7 @@ var _gate_lantern_light: PointLight2D
 var _light_time: float = 0.0
 var _inspector: TileInspector
 var _backpack_panel: BackpackPanelScript
+var _creative_modal: CreativeModalScript
 var _summary_panel: EveningSummaryPanelScript
 var _tractor_modal: ColorRect
 var _tool_dock: ToolDock
@@ -140,9 +142,12 @@ func _build_layout() -> void:
 		_play_sfx("tap", 1.05)
 		SceneManager.go_to("map")
 	)
-	_top_bar.sleep_pressed.connect(_on_sleep_pressed)
-	_top_bar.season_cycle_pressed.connect(_on_season_cycle_pressed)
-	_top_bar.time_cycle_pressed.connect(_on_time_cycle_pressed)
+	_top_bar.creative_pressed.connect(func() -> void:
+		_play_sfx("tap", 1.05)
+		_set_inspector_visible(false)
+		_set_backpack_visible(false)
+		_creative_modal.open_modal()
+	)
 	root_vbox.add_child(_top_bar)
 
 	# 2. Middle full-width Field area (single-screen, no minimap or vertical scrolling)
@@ -228,11 +233,21 @@ func _build_layout() -> void:
 	)
 	_backpack_panel.eat_requested.connect(_on_backpack_eat_requested)
 	_backpack_panel.repair_requested.connect(_on_backpack_repair_requested)
-	_backpack_panel.sell_crops_requested.connect(_on_backpack_sell_crops_requested)
-	_backpack_panel.refill_seeds_requested.connect(_on_backpack_refill_seeds_requested)
 	_backpack_panel.save_requested.connect(_on_backpack_save_requested)
-	_backpack_panel.reset_requested.connect(_on_backpack_reset_requested)
 	_field_area.add_child(_backpack_panel)
+
+	# Temporary Creative Mode Modal (test catalog + helpers)
+	_creative_modal = CreativeModalScript.new()
+	_creative_modal.state_updated.connect(func(msg: String) -> void:
+		_midnight_notified = false
+		_play_sfx("tap", 1.08)
+		_sync_all_ui()
+		if not msg.is_empty():
+			_show_toast(msg)
+	)
+	_creative_modal.sleep_requested.connect(_on_sleep_pressed)
+	_creative_modal.reset_requested.connect(_on_backpack_reset_requested)
+	_field_area.add_child(_creative_modal)
 
 	# Toast Banner inside field area (top-centered, above modals so feedback is always visible)
 	_toast_panel = PanelContainer.new()
@@ -355,7 +370,7 @@ func _process(delta: float) -> void:
 	var hit_midnight: bool = time_weather.tick(delta, is_active)
 	if hit_midnight and not _midnight_notified:
 		_midnight_notified = true
-		_show_toast("Mezzanotte! Tocca 'Dormi' o sali sul trattore per tornare a Casa.")
+		_show_toast("Mezzanotte! Sali sul trattore per tornare a Casa e dormire.")
 	_top_bar.update_state(time_weather, simulation, GameState.coins, GameState.energy, GameState.max_energy)
 	_field_renderer.modulate = Color.WHITE
 	_light_time += delta
@@ -539,6 +554,10 @@ func _resolve_active_hotbar_action(show_feedback: bool) -> Dictionary:
 		tid = str(item_def.get("tool_action", ""))
 	elif category == "amendment":
 		tid = str(item_def.get("tool_action", "compost"))
+	elif category == "structure":
+		var sid: String = str(item_def.get("structure_id", item_id))
+		if not sid.is_empty():
+			tid = "build:" + sid
 	elif category == "seed":
 		var crop_id: String = str(item_def.get("crop_id", ""))
 		if not crop_id.is_empty():
@@ -573,9 +592,11 @@ func _apply_active_tool(tile: Vector2i, is_initial_tap: bool = true) -> void:
 	var s_state: int = int(cell["soil_state"])
 	var crop_dict: Dictionary = cell["crop"]
 	var has_crop: bool = not crop_dict.is_empty()
+	var existing_struct: String = str(cell.get("structure", ""))
 
 	# Pre-validate so farmer only walks to valid tiles and gives immediate feedback otherwise
 	if tid == "spade":
+		var can_remove_struct: bool = not existing_struct.is_empty()
 		var can_till_incolto: bool = (not has_crop and s_state == GridSimulation.SoilState.INCOLTO)
 		var gm_cid: String = str(crop_dict.get("crop_id", ""))
 		var gm_def: Dictionary = crops_db.get(gm_cid, {})
@@ -585,10 +606,10 @@ func _apply_active_tool(tile: Vector2i, is_initial_tap: bool = true) -> void:
 			and bool(crop_dict.get("harvest_ready", false))
 			and bool(gm_def.get("is_green_manure", false))
 		)
-		if not can_till_incolto and not can_till_gm:
+		if not can_remove_struct and not can_till_incolto and not can_till_gm:
 			return
 	elif tid == "rake":
-		if has_crop or s_state != GridSimulation.SoilState.VANGATO:
+		if has_crop or existing_struct == "irrigatore_base" or s_state != GridSimulation.SoilState.VANGATO:
 			if s_state == GridSimulation.SoilState.INCOLTO:
 				_show_toast("Prima dissoda la terra con la Vanga.")
 			return
@@ -596,14 +617,34 @@ func _apply_active_tool(tile: Vector2i, is_initial_tap: bool = true) -> void:
 		if s_state == GridSimulation.SoilState.INCOLTO:
 			_show_toast("Incolto: lavora prima la zolla con la Vanga.")
 			return
+	elif tid.begins_with("build:"):
+		var b_sid: String = tid.substr(6)
+		if not existing_struct.is_empty():
+			if is_initial_tap:
+				_show_toast("C'e gia una struttura qui! Usa la Vanga per rimuoverla.")
+			return
+		if b_sid == "irrigatore_base":
+			if has_crop:
+				if is_initial_tap:
+					_show_toast("L'Irrigatore va posizionato su una zolla libera (senza coltura).")
+				return
+		else:
+			if s_state == GridSimulation.SoilState.INCOLTO:
+				if is_initial_tap:
+					_show_toast("Lavora prima la zolla con la Vanga per posare la protezione.")
+				return
 	elif tid.begins_with("seed:"):
 		if has_crop:
+			return
+		if existing_struct == "irrigatore_base":
+			if is_initial_tap:
+				_show_toast("Qui c'e un Irrigatore! Semina sulle 8 zolle attorno.")
 			return
 		if s_state != GridSimulation.SoilState.RASTRELLATO:
 			_show_toast("Prepara il letto di semina col Rastrello.")
 			return
 
-	var act_type: String = "seed" if tid.begins_with("seed:") else tid
+	var act_type: String = "seed" if (tid.begins_with("seed:") or tid.begins_with("build:")) else tid
 	var cid: String = tid.substr(5) if tid.begins_with("seed:") else ""
 	_field_renderer.enqueue_farmer_action({
 		"gx": tile.x,
@@ -675,18 +716,34 @@ func _on_farmer_action_impact(req: Dictionary) -> void:
 	var is_consumable_action: bool = false
 
 	if tid == "spade":
-		is_tool_action = true
-		res = simulation.apply_spade(gx, gy)
-		if bool(res.get("ok", false)):
-			if str(res.get("action", "")) == "green_manure_tilled":
-				_field_renderer.spawn_action_particles(gx, gy, Color(0.38, 0.84, 0.36), 6)
-				_field_renderer.spawn_action_particles(gx, gy, Color(0.56, 0.38, 0.22), 5)
-				_field_renderer.spawn_floating_text(gx, gy, "+N/P/K!", Color(0.45, 0.96, 0.45))
-				_play_sfx("spade", randf_range(0.94, 1.06))
-				_show_toast("Trifoglio interrato! Suolo rigenerato (+N/P/K).")
-			else:
-				_field_renderer.spawn_action_particles(gx, gy, Color(0.62, 0.44, 0.28), 6)
-				_play_sfx("spade", randf_range(0.94, 1.06))
+		var cell_now: Dictionary = simulation.get_cell(gx, gy)
+		if not str(cell_now.get("structure", "")).is_empty():
+			var rm: Dictionary = simulation.remove_structure(gx, gy)
+			if bool(rm.get("ok", false)):
+				var sid_rm: String = str(rm.get("structure_id", ""))
+				if GameState.inventory.add_item(sid_rm, 1) > 0:
+					res = {"ok": true}
+					_field_renderer.spawn_action_particles(gx, gy, Color(0.88, 0.82, 0.64), 5)
+					_play_sfx("tap", 1.1)
+					var sname: String = str(GameState.items_db.get(sid_rm, {}).get("name", sid_rm))
+					_field_renderer.spawn_floating_text(gx, gy, "+1 %s" % sname, Color(0.98, 0.90, 0.56))
+					_show_toast("%s recuperato nello Zaino!" % sname)
+				else:
+					simulation.place_structure(gx, gy, sid_rm)
+					_show_toast("Zaino pieno! Libera uno slot per raccogliere la struttura.")
+		else:
+			is_tool_action = true
+			res = simulation.apply_spade(gx, gy)
+			if bool(res.get("ok", false)):
+				if str(res.get("action", "")) == "green_manure_tilled":
+					_field_renderer.spawn_action_particles(gx, gy, Color(0.38, 0.84, 0.36), 6)
+					_field_renderer.spawn_action_particles(gx, gy, Color(0.56, 0.38, 0.22), 5)
+					_field_renderer.spawn_floating_text(gx, gy, "+N/P/K!", Color(0.45, 0.96, 0.45))
+					_play_sfx("spade", randf_range(0.94, 1.06))
+					_show_toast("Trifoglio interrato! Suolo rigenerato (+N/P/K).")
+				else:
+					_field_renderer.spawn_action_particles(gx, gy, Color(0.62, 0.44, 0.28), 6)
+					_play_sfx("spade", randf_range(0.94, 1.06))
 	elif tid == "rake":
 		is_tool_action = true
 		res = simulation.apply_rake(gx, gy)
@@ -701,12 +758,35 @@ func _on_farmer_action_impact(req: Dictionary) -> void:
 			_play_sfx("water", randf_range(0.95, 1.05))
 	elif tid == "compost":
 		is_consumable_action = true
-		res = simulation.apply_compost(gx, gy)
+		var amend_def: Dictionary = GameState.items_db.get(expected_item_id, {})
+		var custom_delta: Dictionary = amend_def.get("npk_delta", {})
+		res = simulation.apply_compost(gx, gy, custom_delta)
 		if bool(res.get("ok", false)):
-			_field_renderer.spawn_action_particles(gx, gy, Color(0.38, 0.25, 0.16), 5)
-			_field_renderer.spawn_action_particles(gx, gy, Color(0.42, 0.80, 0.36), 4)
-			_field_renderer.spawn_floating_text(gx, gy, "+Compost", Color(0.62, 0.94, 0.52))
+			var p_col := Color(0.42, 0.80, 0.36)
+			var f_txt := "+Compost"
+			if expected_item_id == "concime_n":
+				p_col = Color(0.34, 0.86, 0.36)
+				f_txt = "+40 N"
+			elif expected_item_id == "concime_p":
+				p_col = Color(0.94, 0.68, 0.22)
+				f_txt = "+40 P"
+			elif expected_item_id == "concime_k":
+				p_col = Color(0.90, 0.38, 0.56)
+				f_txt = "+40 K"
+			_field_renderer.spawn_action_particles(gx, gy, Color(0.38, 0.25, 0.16), 4)
+			_field_renderer.spawn_action_particles(gx, gy, p_col, 6)
+			_field_renderer.spawn_floating_text(gx, gy, f_txt, p_col)
 			_play_sfx("rake", randf_range(0.94, 1.06))
+	elif tid.begins_with("build:"):
+		is_consumable_action = true
+		var b_sid: String = tid.substr(6)
+		res = simulation.place_structure(gx, gy, b_sid)
+		if bool(res.get("ok", false)):
+			var sname_b: String = str(GameState.items_db.get(b_sid, {}).get("name", b_sid))
+			_field_renderer.spawn_action_particles(gx, gy, Color(0.74, 0.88, 0.98), 6)
+			_field_renderer.spawn_floating_text(gx, gy, sname_b, Color(0.98, 0.92, 0.62))
+			_play_sfx("tap", 1.15)
+			_show_toast("%s posizionato!" % sname_b)
 	elif tid == "probe":
 		is_tool_action = true
 		res = simulation.apply_probe(gx, gy)
@@ -741,7 +821,7 @@ func _on_farmer_action_impact(req: Dictionary) -> void:
 				_field_renderer.clear_action_queue()
 	elif str(res.get("reason", "")) == "no_energy":
 		_field_renderer.clear_action_queue()
-		_show_toast("Energia esaurita! Tocca 'Dormi +1g' per ricaricare.")
+		_show_toast("Energia esaurita! Mangia un ortaggio o torna a Casa per dormire.")
 
 	_sync_all_ui()
 
@@ -780,41 +860,6 @@ func _on_backpack_repair_requested(container: String, index: int) -> void:
 		_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
 		_sync_all_ui()
 		_show_toast("%s riparato (-%d €)!" % [str(item_def.get("name", item_id)), actual_cost])
-
-
-func _on_backpack_sell_crops_requested() -> void:
-	var res: Dictionary = GameState.inventory.sell_all_crops()
-	var sold_count: int = int(res.get("sold_count", 0))
-	var earned: int = int(res.get("earned", 0))
-	if sold_count <= 0:
-		_play_sfx("tap", 0.85)
-		_show_toast("Nessun raccolto da vendere nello Zaino.")
-		return
-	GameState.coins += earned
-	GameState.record_coins_delta(earned)
-	GameState.sync_state_to_field(simulation)
-	SaveManager.save_game(GameState)
-	_play_sfx("harvest")
-	_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
-	_sync_all_ui()
-	_show_toast("Venduti %d raccolti (+%d €)!" % [sold_count, earned])
-
-
-func _on_backpack_refill_seeds_requested() -> void:
-	var added_total: int = 0
-	for key: Variant in GameState.items_db.keys():
-		var item_id: String = str(key)
-		var item_def: Dictionary = GameState.items_db[item_id]
-		var cat: String = str(item_def.get("category", ""))
-		if cat == "seed" or item_id == "compost":
-			added_total += GameState.inventory.add_item(item_id, 10)
-	_play_sfx("seed", 1.1)
-	_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
-	_sync_all_ui()
-	if added_total > 0:
-		_show_toast("+10 di ogni Seme e +10 Compost aggiunti!")
-	else:
-		_show_toast("Zaino pieno! Libera spazio per aggiungere semi.")
 
 
 func _on_backpack_save_requested() -> void:
@@ -856,27 +901,6 @@ func _on_sleep_pressed() -> void:
 		SceneManager.push_modal_pause()
 		_summary_paused = true
 	_summary_panel.show_summary(summary, GameState.items_db)
-
-
-func _on_time_cycle_pressed() -> void:
-	_midnight_notified = false
-	var phase_label: String = time_weather.cycle_time_of_day_for_test()
-	_play_sfx("tap", 1.1)
-	_sync_all_ui()
-	_show_toast("Fascia oraria: %s" % phase_label)
-
-
-func _on_season_cycle_pressed() -> void:
-	_midnight_notified = false
-	time_weather.cycle_season_for_test()
-	_set_inspector_visible(false)
-	_play_sfx("tap", 1.15)
-	_sync_all_ui()
-	_show_toast("Test Stagione: %s (%d°/%d°C)" % [
-		time_weather.get_season_label(),
-		int(time_weather.temp_min),
-		int(time_weather.temp_max),
-	])
 
 
 func _is_edible_harvest_ready(crop: Dictionary) -> bool:
