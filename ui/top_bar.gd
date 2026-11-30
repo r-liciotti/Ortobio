@@ -32,7 +32,8 @@ func _init() -> void:
 
 func _build_ui() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", StardewUI.make_panel(10.0, 10.0, 7.0, 8.0))
+	clip_contents = true
+	add_theme_stylebox_override("panel", StardewUI.make_panel(8.0, 8.0, 6.0, 7.0))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 4)
@@ -40,56 +41,57 @@ func _build_ui() -> void:
 
 	# Row 1: Season/Day · Weather Icon + Temp · Clock · Recessed Gold Coin Trough
 	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 5)
+	row1.add_theme_constant_override("separation", 4)
 	vbox.add_child(row1)
 
-	_season_label = _make_ink_label("Prim. G.1", StardewUI.INK_HEADER, 13)
+	_season_label = _make_ink_label("Prim. G.1", StardewUI.INK_HEADER, 12)
 	row1.add_child(_season_label)
 
 	var weather_box := HBoxContainer.new()
 	weather_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	weather_box.add_theme_constant_override("separation", 3)
+	weather_box.add_theme_constant_override("separation", 2)
 	row1.add_child(weather_box)
 
 	_weather_icon = TextureRect.new()
 	_weather_icon.texture = StardewUI.load_hud_icon("weather_sun")
-	_weather_icon.custom_minimum_size = Vector2(16, 16)
+	_weather_icon.custom_minimum_size = Vector2(15, 15)
 	_weather_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_weather_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_weather_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	weather_box.add_child(_weather_icon)
 
-	_weather_label = _make_ink_label("18° (10°/20°)", StardewUI.INK_PRIMARY, 11)
+	_weather_label = _make_ink_label("18° (10/20)", StardewUI.INK_PRIMARY, 10)
 	_weather_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_weather_label.clip_text = true
 	weather_box.add_child(_weather_label)
 
 	var clock_well := PanelContainer.new()
 	clock_well.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	clock_well.add_theme_stylebox_override("panel", StardewUI.make_subpanel(6.0, 6.0, 2.0, 2.0))
+	clock_well.add_theme_stylebox_override("panel", StardewUI.make_subpanel(5.0, 5.0, 2.0, 2.0))
 	row1.add_child(clock_well)
 
-	_clock_label = _make_ink_label("06:00", StardewUI.INK_PRIMARY, 11)
+	_clock_label = _make_ink_label("06:00", StardewUI.INK_PRIMARY, 10)
 	clock_well.add_child(_clock_label)
 
 	# Iconic Stardew recessed Gold Coin box
 	var coin_well := PanelContainer.new()
 	coin_well.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	coin_well.add_theme_stylebox_override("panel", StardewUI.make_subpanel(5.0, 7.0, 2.0, 2.0))
+	coin_well.add_theme_stylebox_override("panel", StardewUI.make_subpanel(4.0, 6.0, 2.0, 2.0))
 	row1.add_child(coin_well)
 
 	var coin_row := HBoxContainer.new()
-	coin_row.add_theme_constant_override("separation", 3)
+	coin_row.add_theme_constant_override("separation", 2)
 	coin_well.add_child(coin_row)
 
 	var coin_ic := TextureRect.new()
 	coin_ic.texture = StardewUI.load_hud_icon("coin")
-	coin_ic.custom_minimum_size = Vector2(15, 15)
+	coin_ic.custom_minimum_size = Vector2(14, 14)
 	coin_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	coin_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	coin_ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	coin_row.add_child(coin_ic)
 
-	_coins_label = _make_ink_label("150", StardewUI.INK_GOLD, 13)
+	_coins_label = _make_ink_label("150", StardewUI.INK_GOLD, 12)
 	coin_row.add_child(_coins_label)
 
 	# Classic Stardew carved wood groove divider
@@ -97,27 +99,27 @@ func _build_ui() -> void:
 
 	# Row 2: Location · Stardew Energy Bar (E badge + dynamic meter) · Action buttons
 	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 5)
+	row2.add_theme_constant_override("separation", 3)
 	vbox.add_child(row2)
 
-	_field_label = _make_ink_label("Campo #1", StardewUI.INK_SECONDARY, 11)
+	_field_label = _make_ink_label("Campo #1", StardewUI.INK_SECONDARY, 10)
 	row2.add_child(_field_label)
 
 	var energy_box := HBoxContainer.new()
 	energy_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	energy_box.add_theme_constant_override("separation", 4)
+	energy_box.add_theme_constant_override("separation", 3)
 	row2.add_child(energy_box)
 
 	var e_icon := TextureRect.new()
 	e_icon.texture = StardewUI.load_hud_icon("energy")
-	e_icon.custom_minimum_size = Vector2(15, 15)
+	e_icon.custom_minimum_size = Vector2(14, 14)
 	e_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	e_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	e_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	energy_box.add_child(e_icon)
 
 	_energy_bar = ProgressBar.new()
-	_energy_bar.custom_minimum_size = Vector2(44, 13)
+	_energy_bar.custom_minimum_size = Vector2(24, 12)
 	_energy_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_energy_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_energy_bar.show_percentage = false
@@ -131,8 +133,8 @@ func _build_ui() -> void:
 	_energy_bar.add_theme_stylebox_override("fill", _energy_fill_sb)
 	energy_box.add_child(_energy_bar)
 
-	_energy_label = _make_ink_label("100/100", StardewUI.INK_GREEN, 10)
-	_energy_label.custom_minimum_size = Vector2(44, 0)
+	_energy_label = _make_ink_label("100/100", StardewUI.INK_GREEN, 9)
+	_energy_label.custom_minimum_size = Vector2(36, 0)
 	_energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	energy_box.add_child(_energy_label)
 
@@ -158,8 +160,8 @@ func _build_ui() -> void:
 	_journal_btn.pressed.connect(func() -> void: journal_pressed.emit())
 	row2.add_child(_journal_btn)
 
-	_creative_btn = _make_compact_button("Creativa", "gold")
-	_creative_btn.tooltip_text = "Menu provvisorio di test: ottieni oggetti, semi e strumenti"
+	_creative_btn = _make_compact_button("Test", "gold")
+	_creative_btn.tooltip_text = "Menu provvisorio Modalita Creativa: ottieni oggetti, semi e strumenti"
 	_creative_btn.pressed.connect(func() -> void: creative_pressed.emit())
 	row2.add_child(_creative_btn)
 
@@ -181,7 +183,7 @@ func _make_ink_label(txt: String, col: Color, size_px: int = 12) -> Label:
 func _make_compact_button(txt: String, variant: String = "parchment") -> Button:
 	var btn := Button.new()
 	btn.text = txt
-	StardewUI.style_button(btn, variant, 11, 7.0, 3.0)
+	StardewUI.style_button(btn, variant, 10, 5.0, 2.0)
 	return btn
 
 
