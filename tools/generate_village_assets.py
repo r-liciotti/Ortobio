@@ -215,38 +215,51 @@ SKIN2 = (252, 218, 186, 255)
 
 
 def draw_terrain(c: Canvas) -> None:
-    # (0..3, 0): 4 calm, velvety Stardew spring meadow grass variants (low noise, zero harsh dots!)
+    # (0..3, 0): 4 lush warm sunlit Stardew spring meadow grass variants
+    # Harmonized 1:1 with field_atlas.png so Field & Village feel like one unified world!
+    MG1 = (68, 120, 48, 255)
+    MG2 = (102, 156, 60, 255)
+    MG3 = (128, 180, 74, 255)
+    MG4 = (166, 208, 94, 255)
+    dapple_sets = [
+        [(2, 2), (3, 2), (2, 3), (11, 10), (12, 10), (11, 11)],
+        [(7, 3), (8, 3), (8, 4), (1, 12), (2, 12)],
+        [(10, 2), (11, 2), (4, 9), (5, 9), (5, 10)],
+        [(3, 4), (4, 4), (12, 12), (13, 12), (12, 13)],
+    ]
+    tuft_sets = [
+        [(5, 6), (12, 13)],
+        [(3, 9), (11, 4)],
+        [(8, 12), (2, 4)],
+        [(9, 6), (4, 13)],
+    ]
     for v in range(4):
         ox = v * 16
-        c.rect(ox, 0, 16, 16, G2)
-        for y in range(16):
-            for x in range(16):
-                h = ((x + v * 11) * 31 + (y + v * 5) * 17) % 29
-                if h == 0:
-                    c.px(ox + x, y, G3)
-                elif h == 1 and (x + y) % 2 == 0:
-                    c.px(ox + x, y, G1)
-        # Subtle organic grass tufts (harmonious tones, no bright glaring specks)
-        tx, ty = ((4 + v * 3) % 12, (5 + v * 4) % 11)
-        c.px(ox + tx, ty, G1)
-        c.px(ox + tx + 1, ty, G1)
-        c.px(ox + tx, ty - 1, G3)
-        c.px(ox + tx + 1, ty - 1, G3)
+        c.rect(ox, 0, 16, 16, MG2)
+        for dx, dy in dapple_sets[v]:
+            c.px(ox + dx, dy, MG3)
+        for tx, ty in tuft_sets[v]:
+            c.px(ox + tx, ty, MG1)
+            if tx + 1 < 16:
+                c.px(ox + tx + 1, ty, MG1)
+            if ty - 1 >= 0:
+                c.px(ox + tx, ty - 1, MG3)
+            if ty - 1 >= 0 and tx + 2 < 16:
+                c.px(ox + tx + 2, ty - 1, MG1)
         if v == 1:
-            # Tiny delicate clover cluster + soft buttercup bud
-            c.px(ox + 10, 11, G1)
-            c.px(ox + 11, 11, G1)
-            c.px(ox + 10, 10, G3)
-            c.px(ox + 11, 10, (238, 214, 118, 255))
+            c.px(ox + 10, 12, MG1)
+            c.px(ox + 11, 12, MG1)
+            c.px(ox + 10, 11, MG3)
+            c.px(ox + 11, 11, (176, 198, 92, 255))
         elif v == 2:
-            # Soft sunlit grass patch
-            c.rect(ox + 8, 9, 2, 1, G3)
-            c.px(ox + 9, 10, G1)
+            c.px(ox + 12, 6, MG1)
+            c.px(ox + 11, 5, MG3)
+            c.px(ox + 13, 5, MG3)
         elif v == 3:
-            # Subtle pastel daisy bud
-            c.px(ox + 5, 11, G1)
-            c.px(ox + 6, 11, G1)
-            c.px(ox + 5, 10, (238, 232, 212, 255))
+            c.px(ox + 6, 10, MG1)
+            c.px(ox + 7, 10, MG1)
+            c.px(ox + 6, 9, MG4)
+            c.px(ox + 7, 9, MG3)
 
     # (4..5, 0): Calm Stardew-style warm sandstone flagstone paving (soft low contrast so props & NPCs pop!)
     PV_M = (150, 126, 94, 255)   # gentle warm mortar (not dark brown!)
@@ -289,34 +302,45 @@ def draw_terrain(c: Canvas) -> None:
                 c.rect(ox + xx, ry + 2, 1, 4, ST2)
                 c.px(ox + xx, ry + 6, ST1)
 
-    # (7, 0): Warm Stardew country dirt road (soft ruts & pebbles)
+    # (7, 0): Warm Stardew country dirt path (soft dappled warm ochre & smooth pebbles)
     ox = 7 * 16
     c.rect(ox, 0, 16, 16, D1)
-    c.rect(ox, 3, 16, 3, D2)
-    c.rect(ox, 10, 16, 3, D2)
-    c.rect(ox, 4, 16, 1, D3)
-    for px0, py0 in [(3, 2), (11, 7), (6, 13), (13, 10)]:
-        c.rect(ox + px0, py0, 2, 1, D0)
+    c.rect(ox, 2, 16, 4, D2)
+    c.rect(ox, 9, 16, 4, D2)
+    c.rect(ox + 2, 3, 6, 1, D3)
+    c.rect(ox + 9, 10, 5, 1, D3)
+    for px0, py0 in [(3, 1), (11, 6), (5, 14), (13, 11), (1, 8)]:
+        c.px(ox + px0, py0, D0)
+        if px0 + 1 < 16:
+            c.px(ox + px0 + 1, py0, D2)
 
-    # (8, 0): Pond water (calm soft ripples)
+    # (8, 0): Sparkling Stardew turquoise-cobalt pond water (calm layered ripples)
     ox = 8 * 16
     c.rect(ox, 0, 16, 16, WA1)
-    c.rect(ox + 2, 4, 5, 1, WA2)
-    c.px(ox + 4, 4, WA3)
-    c.rect(ox + 9, 11, 4, 1, WA2)
-    c.px(ox + 10, 11, WA3)
-    c.rect(ox + 1, 14, 3, 1, WA0)
+    c.rect(ox + 2, 3, 5, 1, WA2)
+    c.px(ox + 4, 3, WA3)
+    c.rect(ox + 3, 4, 3, 1, WA0)
+    c.rect(ox + 9, 10, 5, 1, WA2)
+    c.px(ox + 11, 10, WA3)
+    c.rect(ox + 10, 11, 3, 1, WA0)
+    c.rect(ox + 1, 13, 3, 1, WA2)
 
-    # (9, 0): Pond water with lush shaded lily pad & pink blossom
+    # (9, 0): Pond water with lush layered lily pad & sunlit lotus blossom
     ox = 9 * 16
     c.rect(ox, 0, 16, 16, WA1)
-    c.circle(ox + 8, 9, 4, WA0)
-    c.circle(ox + 8, 8, 4, G0)
-    c.circle(ox + 8, 7, 3, G2)
-    c.px(ox + 7, 6, G3)
+    c.rect(ox + 1, 2, 3, 1, WA2)
+    c.rect(ox + 12, 13, 3, 1, WA2)
+    c.ellipse(ox + 8, 9.5, 4.5, 3.4, WA0)
+    c.ellipse(ox + 8, 8.2, 4.3, 3.2, G0)
+    c.ellipse(ox + 7.5, 7.6, 3.3, 2.3, G2)
+    c.px(ox + 6, 6, G3)
+    c.px(ox + 7, 6, G4)
     c.px(ox + 11, 8, WA1)
-    c.rect(ox + 7, 5, 3, 3, PNK)
-    c.px(ox + 8, 6, CR2)
+    c.px(ox + 12, 8, WA1)
+    c.rect(ox + 7, 5, 3, 2, PNK)
+    c.px(ox + 8, 4, (252, 186, 212, 255))
+    c.px(ox + 8, 5, CR2)
+    c.px(ox + 8, 6, YEL)
 
     # (10, 0): Wooden pier planks
     ox = 10 * 16
@@ -1564,35 +1588,259 @@ def draw_stardew_pine_48x64(c: Canvas, ox: int, oy: int) -> None:
     c.px(ox + 24, oy + 1, OP)
 
 
-def draw_npc(c: Canvas, ox: int, oy: int, hat_col, hair_col, shirt_col, apron_col, pants_col) -> None:
-    """24x28 Stardew villager NPC sprite."""
-    c.rect(ox + 7, oy + 24, 10, 3, SH)
-    c.rect(ox + 8, oy + 22, 3, 4, OUT)
-    c.rect(ox + 13, oy + 22, 3, 4, OUT)
-    c.rect(ox + 9, oy + 23, 2, 2, W1)
-    c.rect(ox + 13, oy + 23, 2, 2, W1)
-    c.rect(ox + 7, oy + 18, 10, 5, OUT)
-    c.rect(ox + 8, oy + 19, 8, 3, pants_col)
-    c.rect(ox + 6, oy + 12, 12, 8, OUT)
-    c.rect(ox + 7, oy + 13, 10, 6, shirt_col)
-    c.rect(ox + 9, oy + 14, 6, 6, apron_col)
-    c.px(ox + 10, oy + 15, YEL)
-    c.rect(ox + 5, oy + 13, 2, 5, OUT)
-    c.rect(ox + 17, oy + 13, 2, 5, OUT)
-    c.rect(ox + 6, oy + 14, 1, 3, SKIN1)
-    c.rect(ox + 17, oy + 14, 1, 3, SKIN1)
-    c.rect(ox + 7, oy + 5, 10, 8, OUT)
-    c.rect(ox + 8, oy + 6, 8, 6, SKIN1)
-    c.rect(ox + 9, oy + 6, 6, 2, SKIN2)
-    c.rect(ox + 8, oy + 11, 8, 1, SKIN0)
-    c.px(ox + 9, oy + 10, PNK)
-    c.px(ox + 14, oy + 10, PNK)
-    c.px(ox + 10, oy + 9, OUT)
-    c.px(ox + 13, oy + 9, OUT)
-    c.rect(ox + 7, oy + 5, 10, 3, hair_col)
-    if hat_col is not None:
-        c.rect(ox + 6, oy + 2, 12, 4, OUT)
-        c.rect(ox + 7, oy + 3, 10, 2, hat_col)
+def draw_stardew_npc(c: Canvas, ox: int, oy: int, npc_id: str) -> None:
+    """
+    Authentic 24x28 Stardew Valley chibi villager NPC sprite matching our farmer_sheet proportions:
+    - Rounded silhouette, material-matched colored outlines, expressive 2px eyes & rosy cheeks
+    - Distinct hairstyles, hats, beards, dresses & aprons per character!
+    """
+    KS = (96, 56, 38, 255)      # Warm skin/face outline
+    KB = (54, 32, 20, 255)      # Warm boot leather outline
+    EY = (42, 26, 22, 255)      # Expressive eye
+    BLUSH = (236, 134, 126, 255)
+
+    def out_col(col: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+        # Warm Stardew material-matched outline (never muddy grey on cream/yellow!)
+        return (
+            max(28, int(col[0] * 0.50)),
+            max(20, int(col[1] * 0.44)),
+            max(16, int(col[2] * 0.36)),
+            255,
+        )
+
+    def hi_col(col: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+        return (min(255, int(col[0] * 1.24 + 14)), min(255, int(col[1] * 1.24 + 12)), min(255, int(col[2] * 1.24 + 10)), 255)
+
+    def sh_col(col: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+        return (max(0, int(col[0] * 0.72)), max(0, int(col[1] * 0.72)), max(0, int(col[2] * 0.72)), 255)
+
+    def boot(bx: int, by: int) -> None:
+        c.px(ox + bx + 1, oy + by, KB)
+        c.px(ox + bx + 2, oy + by, KB)
+        c.px(ox + bx, oy + by + 1, KB)
+        c.px(ox + bx + 1, oy + by + 1, W3)
+        c.px(ox + bx + 2, oy + by + 1, W2)
+        c.px(ox + bx + 3, oy + by + 1, KB)
+        c.px(ox + bx + 1, oy + by + 2, KB)
+        c.px(ox + bx + 2, oy + by + 2, W1)
+        c.px(ox + bx + 3, oy + by + 2, KB)
+
+    # Character definitions
+    if npc_id == "piero":
+        shirt, apron, pants = CR1, EM2, DW2
+        hair, hair_hi, hair_sh = (212, 214, 218, 255), (244, 244, 246, 255), (154, 158, 168, 255)
+        hat, dress, beard, broad = EM1, False, True, False
+    elif npc_id == "bruno":
+        shirt, apron, pants = ST2, W1, DK1
+        hair, hair_hi, hair_sh = (68, 42, 28, 255), (104, 66, 42, 255), (42, 24, 16, 255)
+        hat, dress, beard, broad = None, False, True, True
+    elif npc_id == "gina":
+        shirt, apron, pants = (240, 194, 76, 255), R1, DW1
+        hair, hair_hi, hair_sh = (138, 66, 36, 255), (186, 102, 54, 255), (88, 38, 20, 255)
+        hat, dress, beard, broad = R2, True, False, False
+    elif npc_id == "elena":
+        shirt, apron, pants = (86, 146, 212, 255), CR2, (68, 120, 184, 255)
+        hair, hair_hi, hair_sh = (124, 72, 42, 255), (168, 104, 62, 255), (78, 44, 26, 255)
+        hat, dress, beard, broad = None, True, False, False
+    else:  # marco
+        shirt, apron, pants = CR1, G1, DW2
+        hair, hair_hi, hair_sh = (102, 60, 34, 255), (146, 92, 52, 255), (64, 36, 20, 255)
+        hat, dress, beard, broad = W3, False, False, False
+
+    ko_sh = out_col(shirt)
+    ko_ap = out_col(apron)
+    ko_pa = out_col(pants)
+    ko_hr = out_col(hair)
+
+    # 1. Soft oval contact shadow
+    c.ellipse(ox + 11.5, oy + 25.2, 5.6, 1.7, SH)
+
+    # 2. Legs / Skirt & Rounded Boots
+    if dress:
+        # Cute little shoes peeking beneath flared dress/skirt
+        boot(7, 23)
+        boot(12, 23)
+        # Flared skirt (y=18..23)
+        skirt_col = pants if npc_id == "gina" else shirt
+        ks_sk = out_col(skirt_col)
+        c.rect(ox + 7, oy + 18, 9, 1, ks_sk)
+        c.rect(ox + 6, oy + 19, 11, 4, ks_sk)
+        c.rect(ox + 7, oy + 23, 9, 1, ks_sk)
+        c.rect(ox + 7, oy + 19, 9, 4, skirt_col)
+        c.rect(ox + 8, oy + 19, 3, 3, hi_col(skirt_col))
+        c.rect(ox + 14, oy + 19, 2, 4, sh_col(skirt_col))
+        # Subtle skirt hem detail
+        if npc_id == "elena":
+            c.rect(ox + 7, oy + 22, 9, 1, CR2)
+        else:
+            # Gina's apron hem overlaps skirt front
+            c.rect(ox + 9, oy + 19, 5, 3, apron)
+            c.rect(ox + 9, oy + 22, 5, 1, CR1)
+    else:
+        for lx in (8, 12):
+            c.rect(ox + lx, oy + 19, 3, 4, ko_pa)
+            c.rect(ox + lx + 1, oy + 19, 1, 3, pants)
+            c.px(ox + lx + 1, oy + 20, hi_col(pants) if lx == 8 else sh_col(pants))
+        boot(7, 23)
+        boot(12, 23)
+
+    # 3. Sculpted Torso (Rounded Shoulders + Outfit)
+    tw_x = 6 if broad else 7
+    tw_w = 11 if broad else 9
+    c.rect(ox + tw_x + 1, oy + 13, tw_w - 2, 1, ko_sh)
+    c.rect(ox + tw_x, oy + 14, tw_w, 6, ko_sh)
+    c.rect(ox + tw_x + 1, oy + 14, tw_w - 2, 5, shirt)
+    c.rect(ox + tw_x + 1, oy + 14, 2, 4, hi_col(shirt))
+    c.rect(ox + tw_x + tw_w - 3, oy + 14, 2, 4, sh_col(shirt))
+
+    if npc_id == "piero":
+        c.rect(ox + 9, oy + 15, 5, 5, apron)
+        c.rect(ox + 10, oy + 15, 2, 3, hi_col(apron))
+        c.rect(ox + 13, oy + 15, 1, 5, sh_col(apron))
+        c.px(ox + 9, oy + 14, apron)
+        c.px(ox + 13, oy + 14, sh_col(apron))
+        c.px(ox + 11, oy + 17, YEL)
+    elif npc_id == "bruno":
+        c.rect(ox + 8, oy + 15, 7, 5, apron)
+        c.rect(ox + 9, oy + 15, 3, 4, hi_col(apron))
+        c.rect(ox + 14, oy + 15, 1, 5, sh_col(apron))
+        c.px(ox + 9, oy + 14, apron)
+        c.px(ox + 13, oy + 14, sh_col(apron))
+        c.px(ox + 9, oy + 15, YEL)
+        c.px(ox + 13, oy + 15, YEL)
+    elif npc_id == "gina":
+        c.rect(ox + 9, oy + 15, 5, 4, apron)
+        c.rect(ox + 10, oy + 15, 2, 3, hi_col(apron))
+        c.px(ox + 10, oy + 14, CR2)
+        c.px(ox + 12, oy + 14, CR2)
+        c.px(ox + 11, oy + 17, CR1)
+    elif npc_id == "elena":
+        c.rect(ox + 9, oy + 14, 5, 1, CR2)
+        c.px(ox + 11, oy + 15, CR2)
+        c.rect(ox + 8, oy + 18, 7, 1, W3)
+        c.px(ox + 11, oy + 18, YEL)
+    else:  # marco
+        c.rect(ox + 8, oy + 14, 2, 5, apron)
+        c.rect(ox + 13, oy + 14, 2, 5, sh_col(apron))
+        c.rect(ox + 10, oy + 15, 3, 4, CR1)
+        c.rect(ox + 9, oy + 14, 5, 1, R2)
+        c.px(ox + 11, oy + 15, R3)
+
+    # 4. Sculpted Arms & Warm Hands (drawn over shoulder seam just like our Stardew farmer!)
+    arm_l = 5 if broad else 6
+    arm_r = 16 if broad else 15
+    # Left arm (sunlit side)
+    c.px(ox + arm_l, oy + 15, ko_sh)
+    c.px(ox + arm_l - 1, oy + 16, ko_sh)
+    c.px(ox + arm_l - 1, oy + 17, ko_sh)
+    c.px(ox + arm_l - 1, oy + 18, KS)
+    c.px(ox + arm_l, oy + 16, hi_col(shirt))
+    c.px(ox + arm_l, oy + 17, shirt if not broad else SKIN2)
+    c.px(ox + arm_l, oy + 18, SKIN1)
+    c.px(ox + arm_l, oy + 19, KS)
+    # Right arm (shaded side)
+    c.px(ox + arm_r, oy + 15, ko_sh)
+    c.px(ox + arm_r + 1, oy + 16, ko_sh)
+    c.px(ox + arm_r + 1, oy + 17, ko_sh)
+    c.px(ox + arm_r + 1, oy + 18, KS)
+    c.px(ox + arm_r, oy + 16, shirt)
+    c.px(ox + arm_r, oy + 17, sh_col(shirt) if not broad else SKIN1)
+    c.px(ox + arm_r, oy + 18, SKIN1)
+    c.px(ox + arm_r, oy + 19, KS)
+
+    # 5. Long hair behind shoulders for Elena (flowing wavy chestnut hair!)
+    if npc_id == "elena":
+        c.rect(ox + 6, oy + 8, 2, 7, ko_hr)
+        c.rect(ox + 15, oy + 8, 2, 7, ko_hr)
+        c.rect(ox + 7, oy + 9, 1, 6, hair)
+        c.rect(ox + 15, oy + 9, 1, 5, hair_sh)
+
+    # 6. Rounded Chibi Head, Expressive Eyes & Rosy Cheeks (matching farmer!)
+    c.rect(ox + 7, oy + 7, 9, 6, KS)
+    c.rect(ox + 8, oy + 13, 7, 1, KS)
+    c.rect(ox + 8, oy + 8, 7, 5, SKIN1)
+    c.rect(ox + 9, oy + 8, 4, 3, SKIN2)
+    c.rect(ox + 14, oy + 10, 1, 3, SKIN0)
+    c.px(ox + 13, oy + 12, SKIN0)
+
+    # Eyes (facing gently 3/4 right, same Stardew 2px style as farmer)
+    c.px(ox + 10, oy + 10, EY)
+    c.px(ox + 10, oy + 11, EY)
+    c.px(ox + 13, oy + 10, EY)
+    c.px(ox + 13, oy + 11, EY)
+    # Rosy cheeks
+    c.px(ox + 9, oy + 12, BLUSH)
+    c.px(ox + 14, oy + 11, BLUSH)
+
+    # 7. Hair, Beards & Signature Hats!
+    if npc_id == "piero":
+        # Fluffy silver side hair + warm grandfatherly silver beard & mustache
+        c.rect(ox + 7, oy + 8, 2, 4, hair_sh)
+        c.px(ox + 8, oy + 9, hair_hi)
+        c.rect(ox + 9, oy + 12, 6, 2, hair)
+        c.rect(ox + 10, oy + 12, 4, 1, hair_hi)
+        c.rect(ox + 10, oy + 14, 4, 1, hair_sh)
+        # Emerald gardener cap with curved peak
+        kh = out_col(hat)
+        c.rect(ox + 8, oy + 4, 7, 1, kh)
+        c.rect(ox + 7, oy + 5, 9, 3, kh)
+        c.rect(ox + 8, oy + 5, 7, 2, hat)
+        c.rect(ox + 9, oy + 5, 4, 1, hi_col(hat))
+        c.rect(ox + 13, oy + 6, 4, 1, sh_col(hat))
+        c.rect(ox + 7, oy + 7, 10, 1, kh)
+        c.rect(ox + 8, oy + 7, 8, 1, EM2)
+    elif npc_id == "bruno":
+        # Thick tousled dark hair + hearty blacksmith beard!
+        c.rect(ox + 8, oy + 4, 7, 1, ko_hr)
+        c.rect(ox + 7, oy + 5, 9, 4, ko_hr)
+        c.rect(ox + 8, oy + 5, 7, 3, hair)
+        c.rect(ox + 9, oy + 5, 4, 2, hair_hi)
+        c.rect(ox + 7, oy + 8, 2, 4, hair_sh)
+        c.px(ox + 9, oy + 8, hair)
+        c.px(ox + 14, oy + 8, hair_sh)
+        # Full sturdy beard
+        c.rect(ox + 8, oy + 12, 7, 2, hair)
+        c.rect(ox + 9, oy + 12, 4, 1, hair_hi)
+        c.rect(ox + 9, oy + 14, 5, 1, ko_hr)
+    elif npc_id == "gina":
+        # Warm auburn hair with cute side bun + crimson shopkeeper beret!
+        c.rect(ox + 6, oy + 7, 2, 4, ko_hr)
+        c.px(ox + 7, oy + 8, hair_hi)
+        c.px(ox + 7, oy + 9, hair)
+        c.rect(ox + 8, oy + 8, 2, 2, hair)
+        c.px(ox + 14, oy + 8, hair_sh)
+        # Cozy crimson beret
+        kh = out_col(hat)
+        c.rect(ox + 7, oy + 4, 8, 1, kh)
+        c.rect(ox + 6, oy + 5, 10, 3, kh)
+        c.rect(ox + 7, oy + 5, 8, 2, hat)
+        c.rect(ox + 8, oy + 5, 4, 1, R3)
+        c.rect(ox + 7, oy + 7, 8, 1, R1)
+    elif npc_id == "elena":
+        # Lush rounded chestnut hair with bangs & tiny pink blossom clip!
+        c.rect(ox + 8, oy + 4, 7, 1, ko_hr)
+        c.rect(ox + 7, oy + 5, 9, 4, ko_hr)
+        c.rect(ox + 8, oy + 5, 7, 3, hair)
+        c.rect(ox + 9, oy + 5, 4, 2, hair_hi)
+        c.px(ox + 9, oy + 8, hair_hi)
+        c.px(ox + 10, oy + 8, hair)
+        c.px(ox + 14, oy + 8, hair_sh)
+        # Adorable pink blossom hair clip!
+        c.px(ox + 14, oy + 6, PNK)
+        c.px(ox + 15, oy + 6, CR2)
+        c.px(ox + 14, oy + 7, R2)
+    else:  # marco
+        # Tousled chestnut hair + jaunty tan flat-cap!
+        c.rect(ox + 7, oy + 8, 2, 3, hair_sh)
+        c.px(ox + 8, oy + 8, hair_hi)
+        c.px(ox + 9, oy + 8, hair)
+        kh = out_col(hat)
+        c.rect(ox + 8, oy + 4, 7, 1, kh)
+        c.rect(ox + 7, oy + 5, 9, 3, kh)
+        c.rect(ox + 8, oy + 5, 7, 2, hat)
+        c.rect(ox + 9, oy + 5, 4, 1, W4)
+        c.rect(ox + 8, oy + 7, 9, 1, kh)
+        c.rect(ox + 9, oy + 7, 7, 1, W2)
 
 
 def encode_normal(nx: float, ny: float, nz: float) -> tuple[int, int, int, int]:
@@ -1849,18 +2097,154 @@ def build_normal_map(diffuse: Canvas) -> Canvas:
     return n
 
 
+def generate_tractor() -> None:
+    """
+    Hand-crafted 32x24 Stardew Valley 3/4 top-down crimson mini-tractor facing right.
+    Features rounded warm-outlined crimson hood with sunlit stripe, brass radiator grille,
+    chrome exhaust stack, tilted steering wheel, leather seat, curved rear fender,
+    and chunky lugged tractor wheels with golden rims!
+    Saves:
+      - assets/tiles/tractor.png (32x24)
+      - assets/previews/tractor_preview.png (6x zoomed QA)
+    """
+    t = Canvas(32, 24)
+    KR = (92, 22, 20, 255)      # Deep crimson metal outline
+    KT = (26, 26, 32, 255)      # Deep tire outline
+    KM = (46, 52, 64, 255)      # Brushed steel outline
+    KW = (62, 36, 22, 255)      # Leather seat outline
+    T0 = (42, 44, 52, 255)      # Tire rubber dark
+    T1 = (66, 70, 82, 255)      # Tire tread highlight
+    T2 = (94, 98, 112, 255)     # Sunlit top rubber tread
+    YM0 = (182, 126, 32, 255)   # Wheel rim shade
+    YM1 = (238, 192, 64, 255)   # Wheel rim gold
+    YM2 = (254, 232, 134, 255)  # Wheel rim highlight
+
+    # Soft ground contact shadow
+    t.ellipse(16.0, 21.8, 13.5, 2.2, SH)
+
+    # Far-side rear wheel peek (true 3/4 depth)
+    t.rect(8, 9, 6, 4, KT)
+    t.rect(9, 10, 4, 2, T1)
+
+    # Upright chrome exhaust pipe with angled cap
+    t.rect(23, 2, 3, 1, KM)
+    t.rect(24, 3, 3, 6, KM)
+    t.px(24, 2, ST2)
+    t.rect(25, 3, 1, 5, ST3)
+    t.px(25, 5, ST2)
+
+    # Steering column & 3/4 tilted wheel
+    t.rect(14, 5, 3, 4, KM)
+    t.px(15, 6, ST2)
+    t.rect(12, 4, 5, 2, KM)
+    t.rect(13, 4, 3, 1, ST3)
+    t.px(13, 5, ST1)
+    t.px(15, 5, ST1)
+
+    # Cozy tufted brown leather driver seat
+    t.rect(7, 7, 6, 1, KW)
+    t.rect(6, 8, 7, 4, KW)
+    t.rect(7, 8, 5, 3, W2)
+    t.rect(7, 8, 4, 1, W4)
+    t.rect(7, 9, 4, 1, W3)
+    t.px(11, 10, W1)
+
+    # Rounded crimson tractor hood & engine body
+    t.rect(14, 7, 13, 1, KR)
+    t.rect(13, 8, 15, 8, KR)
+    t.rect(14, 16, 13, 1, KR)
+    # Sunlit top hood plane (bright Stardew top bevel!)
+    t.rect(14, 8, 13, 2, R3)
+    t.rect(15, 8, 10, 1, R4)
+    # Mid hood body with warm cream accent stripe
+    t.rect(14, 10, 13, 4, R2)
+    t.rect(15, 10, 11, 1, CR2)
+    # Lower shaded chassis
+    t.rect(14, 14, 13, 2, R1)
+    t.rect(14, 15, 12, 1, R0)
+    # Side engine louver vents (brushed steel)
+    t.rect(19, 11, 5, 4, KM)
+    t.rect(20, 11, 3, 1, ST2)
+    t.rect(20, 13, 3, 1, ST2)
+    t.rect(20, 12, 3, 1, ST0)
+    # Front radiator brass grille & glowing warm headlight!
+    t.rect(27, 9, 2, 4, KR)
+    t.px(27, 9, YM2)
+    t.px(28, 10, CR2)
+    t.px(27, 10, YM1)
+    t.px(27, 11, YM0)
+    t.rect(26, 12, 2, 3, KM)
+    t.px(27, 13, ST2)
+
+    # Curved rear fender / mudguard over big rear tire
+    t.rect(5, 10, 10, 1, KR)
+    t.rect(4, 11, 12, 6, KR)
+    t.rect(5, 11, 10, 2, R3)
+    t.rect(6, 11, 7, 1, R4)
+    t.rect(5, 13, 10, 3, R2)
+    t.rect(5, 15, 10, 1, R1)
+
+    # Big rounded lugged rear tractor wheel (center ~9, 17.5)
+    t.rect(6, 12, 6, 11, KT)
+    t.rect(5, 13, 8, 9, KT)
+    t.rect(4, 14, 10, 7, KT)
+    t.rect(6, 13, 6, 9, T0)
+    t.rect(5, 14, 8, 7, T0)
+    # Sunlit top tire tread & side rubber lugs
+    t.rect(6, 13, 6, 2, T1)
+    t.rect(7, 13, 4, 1, T2)
+    for lx, ly in [(5, 15), (5, 18), (12, 15), (12, 18), (7, 21), (10, 21)]:
+        t.px(lx, ly, T1)
+    # Golden-yellow rim & brushed steel hubcap
+    t.rect(7, 15, 4, 5, YM0)
+    t.rect(6, 16, 6, 3, YM0)
+    t.rect(7, 15, 4, 4, YM1)
+    t.rect(7, 15, 2, 2, YM2)
+    t.rect(8, 17, 2, 2, ST2)
+    t.px(8, 17, ST3)
+    t.px(9, 18, ST0)
+
+    # Front rounded tractor wheel (center ~24.5, 19)
+    t.rect(23, 16, 4, 7, KT)
+    t.rect(22, 17, 6, 5, KT)
+    t.rect(23, 17, 4, 5, T0)
+    t.rect(23, 17, 4, 1, T2)
+    t.px(22, 19, T1)
+    t.px(27, 19, T1)
+    t.rect(24, 18, 2, 3, YM1)
+    t.px(24, 18, YM2)
+    t.px(25, 20, YM0)
+    t.px(25, 19, ST2)
+
+    out_tractor = os.path.join(ROOT, "assets", "tiles", "tractor.png")
+    t.save_png(out_tractor)
+
+    # 6x zoomed QA preview on warm parchment
+    sc = 6
+    tp = Canvas(32 * sc, 24 * sc)
+    tp.rect(0, 0, 32 * sc, 24 * sc, (242, 224, 186, 255))
+    for y in range(24):
+        for x in range(32):
+            i = (y * 32 + x) * 4
+            col = (t.data[i], t.data[i + 1], t.data[i + 2], t.data[i + 3])
+            if col[3] > 0:
+                tp.rect(x * sc, y * sc, sc, sc, col)
+    tp.save_png(os.path.join(ROOT, "assets", "previews", "tractor_preview.png"))
+    print(f"Generated {out_tractor} (32x24)")
+
+
 def main() -> None:
     c = Canvas(W, H)
     draw_terrain(c)
     draw_props(c)
     # Wide 64x48 Player Market Stall stays at (128, 48)
     draw_player_stall_64(c, 128, 48)
-    # 5 Villager NPCs stay at y=176..203
-    draw_npc(c, 0, 176, G1, ST2, CR1, G2, W1)       # 0: Nonno Piero
-    draw_npc(c, 24, 176, None, W0, ST2, W1, ST0)    # 1: Mastro Bruno
-    draw_npc(c, 48, 176, R2, W2, YEL, R1, W0)       # 2: Gina
-    draw_npc(c, 72, 176, None, W2, BLU, CR2, BLU)   # 3: Elena
-    draw_npc(c, 96, 176, W3, W1, G2, R2, W0)        # 4: Marco
+    # 5 Villager NPCs stay at y=176..203 (matching our 24x28 Stardew farmer craft!)
+    draw_stardew_npc(c, 0, 176, "piero")    # 0: Nonno Piero (Serra / Semi)
+    draw_stardew_npc(c, 24, 176, "bruno")   # 1: Mastro Bruno (Fabbro)
+    draw_stardew_npc(c, 48, 176, "gina")    # 2: Gina (Emporio)
+    draw_stardew_npc(c, 72, 176, "elena")   # 3: Elena (Abitante)
+    draw_stardew_npc(c, 96, 176, "marco")   # 4: Marco (Abitante)
     # 5 Brand-new 80x96 Stardew 3/4 Top-Down Buildings at y=208..303!
     draw_stardew_cottage_cabin(c, 0, 208)
     draw_stardew_cottage_timber(c, 80, 208)
@@ -1874,6 +2258,20 @@ def main() -> None:
     c.save_png(OUT_PATH)
     n = build_normal_map(c)
     n.save_png(OUT_NORMAL_PATH)
+
+    # Save 6x zoomed NPC QA strip on warm parchment for quick visual inspection
+    scale = 6
+    nw, nh = 5 * 24, 28
+    prev = Canvas(nw * scale, nh * scale)
+    prev.rect(0, 0, nw * scale, nh * scale, (242, 224, 186, 255))
+    for y in range(nh):
+        for x in range(nw):
+            i = ((176 + y) * W + x) * 4
+            col = (c.data[i], c.data[i + 1], c.data[i + 2], c.data[i + 3])
+            if col[3] > 0:
+                prev.rect(x * scale, y * scale, scale, scale, col)
+    prev.save_png(os.path.join(ROOT, "assets", "previews", "village_npcs_preview.png"))
+    generate_tractor()
     print(f"Generated {OUT_PATH} and {OUT_NORMAL_PATH} ({W}x{H})")
 
 

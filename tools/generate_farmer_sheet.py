@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """
-Detailed 24x28 Stardew-Valley-inspired farmer sprite sheet generator for Ortobio.
+Authentic Stardew Valley-style 24x28 farmer sprite sheet generator for Ortobio.
+Soft rounded chibi 3/4 proportions, curved woven straw hat, expressive hair & eyes,
+material-matched colored outlines (never heavy black bricks!), swinging arms, and
+crisp tool animations harmonized with Blocco 1 UI icons.
+
 Outputs:
-  - assets/tiles/farmer_sheet.png         (4 cols x 8 rows of 24x28 = 96x224)
-  - assets/previews/farmer_sheet_preview.png (5x zoomed QA preview)
+  - assets/tiles/farmer_sheet.png            (4 cols x 8 rows of 24x28 = 96x224)
+  - assets/previews/farmer_sheet_preview.png (5x zoomed QA preview on parchment)
+
 Rows:
   0: Idle & Walk (0=idle, 1=walk L, 2=idle, 3=walk R)
   1: Spade / Vanga (0=windup, 1=dig down, 2=lift clod, 3=recover)
@@ -25,53 +30,69 @@ PREVIEW_DIR = os.path.join(ROOT, "assets", "previews")
 
 C = {
     ".": (0, 0, 0, 0),
-    "sh": (24, 16, 12, 96),     # Ground contact shadow
-    "k": (48, 30, 22, 255),     # Warm dark outline
-    # Straw hat & ribbon
-    "h0": (176, 122, 34, 255),  # Straw shadow
-    "h1": (218, 164, 56, 255),  # Straw mid
-    "h2": (246, 206, 94, 255),  # Straw highlight
-    "h3": (254, 232, 154, 255), # Sunlit straw rim
-    "rb": (182, 46, 42, 255),   # Hat band red
-    # Hair (warm chestnut)
-    "hr0": (86, 50, 32, 255),
-    "hr1": (124, 76, 46, 255),
-    # Skin & blush
-    "s0": (204, 148, 110, 255), # Skin shadow
-    "s1": (236, 186, 146, 255), # Skin mid
-    "s2": (250, 212, 178, 255), # Skin highlight
-    "bl": (232, 134, 124, 255), # Rosy cheek
-    "ey": (42, 28, 24, 255),    # Eyes
-    # Shirt (warm cozy plaid/terracotta)
-    "t0": (146, 44, 38, 255),
-    "t1": (196, 66, 52, 255),
-    "t2": (228, 102, 78, 255),
-    # Overalls (Stardew denim blue)
-    "o0": (40, 68, 114, 255),
+    "sh": (26, 18, 14, 88),      # Soft warm ground shadow
+    # Material-matched Stardew colored outlines
+    "kh": (84, 52, 20, 255),     # Warm golden-brown straw hat outline
+    "ks": (96, 56, 38, 255),     # Warm skin / hair outline
+    "kt": (94, 28, 26, 255),     # Deep terracotta shirt outline
+    "ko": (26, 44, 78, 255),     # Deep indigo denim outline
+    "kb": (54, 32, 20, 255),     # Warm dark leather / wood outline
+    "km": (44, 52, 66, 255),     # Deep forged steel outline
+    "kc": (30, 62, 102, 255),    # Deep cobalt watering-can outline
+    "k": (48, 30, 22, 255),      # General warm espresso outline
+    # Woven Straw Hat & Crimson Band
+    "h0": (170, 118, 36, 255),   # Shaded straw brim
+    "h1": (214, 160, 58, 255),   # Warm straw mid
+    "h2": (244, 202, 92, 255),   # Sunlit straw crown
+    "h3": (254, 232, 152, 255),  # Bright straw crest
+    "rb0": (146, 34, 32, 255),   # Hat band shadow
+    "rb1": (198, 52, 44, 255),   # Hat band crimson
+    # Chestnut Hair
+    "hr0": (74, 42, 26, 255),
+    "hr1": (114, 68, 40, 255),
+    "hr2": (152, 96, 56, 255),
+    # Skin & Expressive Face
+    "s0": (204, 146, 108, 255),  # Under-brim / jaw shadow
+    "s1": (238, 188, 148, 255),  # Warm peach skin mid
+    "s2": (252, 216, 184, 255),  # Sunlit cheek / nose highlight
+    "bl": (236, 134, 126, 255),  # Soft rosy cheek blush
+    "ey": (42, 26, 22, 255),     # Warm expressive eye
+    "ew": (250, 244, 234, 255),  # Subtle eye catchlight / white
+    # Terracotta Flannel Shirt
+    "t0": (148, 42, 36, 255),
+    "t1": (198, 64, 50, 255),
+    "t2": (232, 104, 78, 255),
+    # Stardew Denim Overalls
+    "o0": (38, 66, 112, 255),
     "o1": (62, 104, 164, 255),
-    "o2": (96, 142, 202, 255),
-    "bt": (240, 198, 76, 255),  # Brass overall button
-    # Boots (warm leather)
-    "b0": (74, 44, 26, 255),
-    "b1": (112, 68, 40, 255),
-    "b2": (148, 94, 56, 255),
-    # Tools (wood handle + steel + watering can + seeds + compost + probe)
-    "w0": (92, 58, 32, 255),
-    "w1": (142, 92, 52, 255),
-    "w2": (184, 128, 76, 255),
-    "m0": (96, 106, 118, 255),
-    "m1": (158, 170, 184, 255),
-    "m2": (218, 228, 238, 255),
-    "c0": (44, 102, 164, 255),  # Watering can dark
-    "c1": (78, 152, 214, 255),  # Watering can mid
-    "c2": (154, 214, 246, 255), # Watering can shine / drops
-    "sd": (244, 216, 112, 255), # Golden seeds
-    "lf": (98, 176, 66, 255),   # Harvest leaf
-    "cm0": (56, 34, 22, 255),   # Deep rich compost
-    "cm1": (86, 54, 34, 255),   # Dark organic compost crumb
-    "cm2": (122, 80, 48, 255),  # Warm humus crumb
-    "pg": (108, 206, 78, 255),  # Soil probe green indicator
-    "py": (244, 212, 74, 255),  # Soil probe yellow indicator
+    "o2": (98, 144, 204, 255),
+    "o3": (136, 178, 226, 255),  # Denim highlight fold
+    "bt": (246, 204, 80, 255),   # Brass overall button
+    # Leather Boots
+    "b0": (72, 42, 24, 255),
+    "b1": (112, 68, 38, 255),
+    "b2": (152, 98, 56, 255),
+    # Tools (harmonized with Blocco 1!)
+    "w0": (96, 58, 32, 255),
+    "w1": (154, 102, 58, 255),
+    "w2": (202, 146, 88, 255),
+    "m0": (96, 108, 124, 255),
+    "m1": (158, 172, 188, 255),
+    "m2": (222, 232, 242, 255),
+    "c0": (44, 98, 156, 255),
+    "c1": (78, 152, 212, 255),
+    "c2": (148, 210, 244, 255),
+    "c3": (224, 246, 255, 255),
+    "sd": (246, 214, 102, 255),
+    "sd0": (194, 144, 52, 255),
+    "lf0": (44, 96, 38, 255),
+    "lf1": (106, 176, 66, 255),
+    "lf2": (176, 218, 106, 255),
+    "cm0": (54, 32, 20, 255),
+    "cm1": (88, 54, 34, 255),
+    "cm2": (134, 88, 52, 255),
+    "pg": (114, 208, 78, 255),
+    "py": (248, 212, 74, 255),
 }
 
 
@@ -80,8 +101,9 @@ def write_png(path, width, height, pixels):
     raw_rows = []
     for y in range(height):
         row = bytearray([0])
+        base = y * width
         for x in range(width):
-            r, g, b, a = pixels[y * width + x]
+            r, g, b, a = pixels[base + x]
             row.extend((r, g, b, a))
         raw_rows.append(bytes(row))
     raw = b"".join(raw_rows)
@@ -141,7 +163,7 @@ def draw_line_px(px, x0, y0, x1, y1, tok):
         put(px, x, y, tok)
 
 
-def draw_shadow(px, cx=11.5, cy=25.0, rx=6.0, ry=2.0):
+def draw_shadow(px, cx=11.0, cy=25.4, rx=5.8, ry=1.8):
     for y in range(28):
         for x in range(24):
             dx = (x - cx) / rx
@@ -150,294 +172,426 @@ def draw_shadow(px, cx=11.5, cy=25.0, rx=6.0, ry=2.0):
                 put(px, x, y, "sh")
 
 
-def draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="idle", arm_pose="idle"):
+def draw_boot(px, x, y, highlight="b2", mid="b1", dark="b0"):
+    """Rounded Stardew leather boot (4x3 with tucked corners, never a hard square)."""
+    put(px, x + 1, y, "kb")
+    put(px, x + 2, y, "kb")
+    put(px, x, y + 1, "kb")
+    put(px, x + 1, y + 1, highlight)
+    put(px, x + 2, y + 1, mid)
+    put(px, x + 3, y + 1, "kb")
+    put(px, x + 1, y + 2, "kb")
+    put(px, x + 2, y + 2, dark)
+    put(px, x + 3, y + 2, "kb")
+
+
+def draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="idle", arm_pose="idle", happy=False):
     """
-    Draws a detailed 24x28 Stardew-Valley-style farmer facing RIGHT.
-    Centered around x=11, feet at y=24..25.
+    Soft, rounded Stardew Valley chibi farmer (24x28, facing gently 3/4 RIGHT).
+    - Domed straw hat with curved brim & woven band
+    - Rounded chibi head with chestnut bangs, expressive eyes & rosy cheeks
+    - Tapered shoulders & denim overalls with curved bib, highlights & brass buttons
+    - Material-matched outlines (deep indigo on denim, warm brown on skin/hat, umber on boots)
     """
-    draw_shadow(px, 11.5 + lean_x * 0.4, 25.2, 6.2, 1.9)
+    draw_shadow(px, 11.2 + lean_x * 0.4, 25.3, 5.6, 1.7)
     ox = lean_x
     oy = body_dy
 
-    # --- 1. LEGS & BOOTS ---
-    if leg_mode == "idle":
-        # Left & right legs with denim shading + leather boots
-        for lx in (8, 12):
-            fill_rect(px, lx + ox, 19 + oy, 3, 4, "k")
-            fill_rect(px, lx + 1 + ox, 19 + oy, 1, 3, "o1")
-            put(px, lx + ox, 19 + oy, "o0")
-            # Boot
-            fill_rect(px, lx + ox, 23 + oy, 4, 3, "k")
-            put(px, lx + 1 + ox, 23 + oy, "b2")
-            put(px, lx + 2 + ox, 23 + oy, "b1")
-            put(px, lx + 1 + ox, 24 + oy, "b1")
-            put(px, lx + 2 + ox, 24 + oy, "b0")
-    elif leg_mode == "walk_l":
-        # Back leg (left) stepped back, front leg (right) stepped forward
-        fill_rect(px, 6 + ox, 19 + oy, 3, 4, "k")
-        put(px, 7 + ox, 20 + oy, "o0")
-        fill_rect(px, 5 + ox, 22 + oy, 4, 3, "k")
-        put(px, 6 + ox, 23 + oy, "b1")
-        put(px, 7 + ox, 23 + oy, "b0")
-        # Front leg
-        fill_rect(px, 13 + ox, 19 + oy, 3, 4, "k")
-        put(px, 14 + ox, 20 + oy, "o2")
-        fill_rect(px, 13 + ox, 23 + oy, 4, 3, "k")
-        put(px, 14 + ox, 24 + oy, "b2")
-        put(px, 15 + ox, 24 + oy, "b1")
-    elif leg_mode == "walk_r":
-        # Front leg stepped back, back leg forward
-        fill_rect(px, 7 + ox, 19 + oy, 3, 4, "k")
-        put(px, 8 + ox, 20 + oy, "o2")
-        fill_rect(px, 7 + ox, 23 + oy, 4, 3, "k")
-        put(px, 8 + ox, 24 + oy, "b2")
-        put(px, 9 + ox, 24 + oy, "b1")
-        # Back leg lifted slightly
-        fill_rect(px, 12 + ox, 19 + oy, 3, 3, "k")
-        put(px, 13 + ox, 20 + oy, "o0")
-        fill_rect(px, 13 + ox, 21 + oy, 4, 3, "k")
-        put(px, 14 + ox, 22 + oy, "b1")
-        put(px, 15 + ox, 22 + oy, "b0")
-    elif leg_mode == "stance":
-        # Wide grounded work stance
-        fill_rect(px, 7 + ox, 19 + oy, 3, 4, "k")
-        put(px, 8 + ox, 20 + oy, "o0")
-        fill_rect(px, 6 + ox, 23 + oy, 4, 3, "k")
-        put(px, 7 + ox, 24 + oy, "b1")
-        put(px, 8 + ox, 24 + oy, "b0")
-        fill_rect(px, 13 + ox, 19 + oy, 3, 4, "k")
-        put(px, 14 + ox, 20 + oy, "o2")
-        fill_rect(px, 13 + ox, 23 + oy, 4, 3, "k")
-        put(px, 14 + ox, 24 + oy, "b2")
-        put(px, 15 + ox, 24 + oy, "b1")
+    # --- 1. BACK ARM (behind torso when walking/swinging) ---
+    if arm_pose == "walk_l":
+        # Back arm swings forward-left slightly
+        put(px, 6 + ox, 15 + oy, "kt")
+        put(px, 5 + ox, 16 + oy, "kt")
+        put(px, 6 + ox, 16 + oy, "t2")
+        put(px, 5 + ox, 17 + oy, "ks")
+        put(px, 6 + ox, 17 + oy, "s1")
+        put(px, 6 + ox, 18 + oy, "ks")
+    elif arm_pose == "walk_r":
+        # Back arm swings tucked back
+        put(px, 6 + ox, 15 + oy, "kt")
+        put(px, 6 + ox, 16 + oy, "t0")
+        put(px, 7 + ox, 17 + oy, "s0")
+    elif arm_pose == "idle":
+        put(px, 6 + ox, 15 + oy, "kt")
+        put(px, 6 + ox, 16 + oy, "t2")
+        put(px, 6 + ox, 17 + oy, "t1")
+        put(px, 6 + ox, 18 + oy, "s1")
+        put(px, 5 + ox, 16 + oy, "kt")
+        put(px, 5 + ox, 17 + oy, "kt")
+        put(px, 5 + ox, 18 + oy, "ks")
+        put(px, 6 + ox, 19 + oy, "ks")
+    elif arm_pose == "celebrate":
+        # Left arm lifted happily!
+        put(px, 6 + ox, 14 + oy, "kt")
+        put(px, 5 + ox, 13 + oy, "kt")
+        put(px, 6 + ox, 13 + oy, "t2")
+        put(px, 5 + ox, 12 + oy, "ks")
+        put(px, 6 + ox, 12 + oy, "s2")
+        put(px, 6 + ox, 11 + oy, "ks")
 
-    # --- 2. TORSO (SHIRT + OVERALLS WITH STRAPS & BUTTONS) ---
-    fill_rect(px, 7 + ox, 13 + oy, 9, 7, "k")
-    # Shirt base
-    fill_rect(px, 8 + ox, 14 + oy, 7, 5, "t1")
-    fill_rect(px, 8 + ox, 14 + oy, 2, 4, "t2")
-    fill_rect(px, 13 + ox, 14 + oy, 2, 4, "t0")
-    # Overalls bib & waist
-    fill_rect(px, 8 + ox, 16 + oy, 7, 3, "o1")
-    fill_rect(px, 9 + ox, 15 + oy, 5, 2, "o2")
-    fill_rect(px, 13 + ox, 16 + oy, 2, 3, "o0")
-    # Straps & brass buttons
-    put(px, 9 + ox, 14 + oy, "o1")
+    # --- 2. LEGS & ROUNDED LEATHER BOOTS ---
+    if leg_mode == "idle":
+        # Left leg (back)
+        fill_rect(px, 8 + ox, 19 + oy, 3, 4, "ko")
+        fill_rect(px, 9 + ox, 19 + oy, 1, 3, "o1")
+        put(px, 9 + ox, 20 + oy, "o2")
+        draw_boot(px, 7 + ox, 23 + oy, "b2", "b1", "b0")
+        # Right leg (front)
+        fill_rect(px, 12 + ox, 19 + oy, 3, 4, "ko")
+        fill_rect(px, 13 + ox, 19 + oy, 1, 3, "o1")
+        put(px, 13 + ox, 20 + oy, "o0")
+        draw_boot(px, 12 + ox, 23 + oy, "b2", "b1", "b0")
+    elif leg_mode == "walk_l":
+        # Back leg stepped back-left, front leg stepped forward-right
+        fill_rect(px, 7 + ox, 19 + oy, 3, 3, "ko")
+        put(px, 8 + ox, 20 + oy, "o0")
+        draw_boot(px, 5 + ox, 22 + oy, "b1", "b0", "b0")
+        fill_rect(px, 13 + ox, 19 + oy, 3, 4, "ko")
+        put(px, 14 + ox, 20 + oy, "o2")
+        put(px, 14 + ox, 21 + oy, "o1")
+        draw_boot(px, 13 + ox, 23 + oy, "b2", "b1", "b0")
+    elif leg_mode == "walk_r":
+        # Left leg grounded forward, right leg lifted mid-stride
+        fill_rect(px, 8 + ox, 19 + oy, 3, 4, "ko")
+        put(px, 9 + ox, 20 + oy, "o2")
+        put(px, 9 + ox, 21 + oy, "o1")
+        draw_boot(px, 8 + ox, 23 + oy, "b2", "b1", "b0")
+        fill_rect(px, 12 + ox, 19 + oy, 3, 3, "ko")
+        put(px, 13 + ox, 20 + oy, "o0")
+        draw_boot(px, 13 + ox, 21 + oy, "b1", "b0", "b0")
+    elif leg_mode == "stance":
+        # Grounded Stardew work stance
+        fill_rect(px, 7 + ox, 19 + oy, 3, 4, "ko")
+        put(px, 8 + ox, 20 + oy, "o0")
+        put(px, 8 + ox, 21 + oy, "o1")
+        draw_boot(px, 6 + ox, 23 + oy, "b1", "b0", "b0")
+        fill_rect(px, 13 + ox, 19 + oy, 3, 4, "ko")
+        put(px, 14 + ox, 20 + oy, "o2")
+        put(px, 14 + ox, 21 + oy, "o1")
+        draw_boot(px, 13 + ox, 23 + oy, "b2", "b1", "b0")
+
+    # --- 3. SCULPTED TORSO (ROUNDED SHOULDERS + DENIM OVERALLS) ---
+    # Soft outer rim (rounded corners!)
+    fill_rect(px, 8 + ox, 13 + oy, 7, 1, "kt")
+    fill_rect(px, 7 + ox, 14 + oy, 9, 3, "kt")
+    fill_rect(px, 7 + ox, 17 + oy, 9, 3, "ko")
+    put(px, 8 + ox, 20 + oy, "ko")
+    put(px, 14 + ox, 20 + oy, "ko")
+    # Flannel shirt fill
+    fill_rect(px, 8 + ox, 14 + oy, 7, 3, "t1")
+    fill_rect(px, 8 + ox, 14 + oy, 2, 2, "t2")
+    put(px, 14 + ox, 14 + oy, "t0")
+    put(px, 14 + ox, 15 + oy, "t0")
+    # Overall denim bib, straps, waist & fold highlights
+    fill_rect(px, 8 + ox, 17 + oy, 7, 3, "o1")
+    fill_rect(px, 9 + ox, 15 + oy, 5, 3, "o2")
+    fill_rect(px, 10 + ox, 16 + oy, 2, 2, "o3")
+    fill_rect(px, 13 + ox, 16 + oy, 2, 4, "o0")
+    # Overall straps + gleaming brass buttons
+    put(px, 9 + ox, 14 + oy, "o2")
     put(px, 13 + ox, 14 + oy, "o0")
     put(px, 9 + ox, 15 + oy, "bt")
     put(px, 13 + ox, 15 + oy, "bt")
+    # Subtle shirt collar at neck
+    put(px, 10 + ox, 14 + oy, "t2")
+    put(px, 11 + ox, 14 + oy, "s0")
+    put(px, 12 + ox, 14 + oy, "t1")
 
-    # --- 3. HEAD, HAIR, EYES & ROSY CHEEKS ---
-    fill_rect(px, 7 + ox, 7 + oy, 9, 7, "k")
+    # --- 4. ROUNDED CHIBI HEAD, CHESTNUT HAIR & EXPRESSIVE STARDEW FACE ---
+    # Rounded head silhouette (no square bottom chin corners!)
+    fill_rect(px, 7 + ox, 8 + oy, 9, 5, "ks")
+    fill_rect(px, 8 + ox, 13 + oy, 7, 1, "ks")
+    # Warm sunlit skin fill
     fill_rect(px, 8 + ox, 8 + oy, 7, 5, "s1")
-    fill_rect(px, 8 + ox, 8 + oy, 3, 3, "s2")
-    fill_rect(px, 13 + ox, 9 + oy, 2, 4, "s0")
-    # Hair tufts on left/back
-    fill_rect(px, 7 + ox, 8 + oy, 2, 4, "hr0")
+    fill_rect(px, 9 + ox, 9 + oy, 4, 3, "s2")
+    # Soft under-hat brim shadow across top of forehead
+    fill_rect(px, 8 + ox, 8 + oy, 7, 1, "s0")
+    # Soft jaw shadow on right
+    put(px, 14 + ox, 11 + oy, "s0")
+    put(px, 14 + ox, 12 + oy, "s0")
+    put(px, 13 + ox, 12 + oy, "s0")
+    # Flowing chestnut hair framing the back & temples
+    fill_rect(px, 7 + ox, 8 + oy, 2, 5, "hr0")
     put(px, 8 + ox, 8 + oy, "hr1")
-    put(px, 8 + ox, 9 + oy, "hr1")
-    # Eyes (facing slightly right, Stardew 2px tall eyes)
-    put(px, 10 + ox, 10 + oy, "ey")
-    put(px, 10 + ox, 11 + oy, "ey")
-    put(px, 13 + ox, 10 + oy, "ey")
-    put(px, 13 + ox, 11 + oy, "ey")
+    put(px, 8 + ox, 9 + oy, "hr2")
+    put(px, 8 + ox, 10 + oy, "hr1")
+    put(px, 7 + ox, 12 + oy, "ks")
+    # Little bangs peeking under straw hat
+    put(px, 9 + ox, 8 + oy, "hr1")
+    put(px, 10 + ox, 8 + oy, "hr2")
+    put(px, 14 + ox, 8 + oy, "hr0")
+    # Expressive Stardew 2px eyes (or happy arched ^ ^ when celebrating harvest!)
+    if happy:
+        put(px, 10 + ox, 10 + oy, "ey")
+        put(px, 11 + ox, 10 + oy, "ey")
+        put(px, 13 + ox, 10 + oy, "ey")
+        put(px, 14 + ox, 10 + oy, "ey")
+    else:
+        put(px, 10 + ox, 10 + oy, "ey")
+        put(px, 10 + ox, 11 + oy, "ey")
+        put(px, 13 + ox, 10 + oy, "ey")
+        put(px, 13 + ox, 11 + oy, "ey")
     # Rosy cheeks
     put(px, 9 + ox, 12 + oy, "bl")
-    put(px, 14 + ox, 12 + oy, "bl")
+    put(px, 14 + ox, 11 + oy, "bl")
 
-    # --- 4. DETAILED STRAW HAT WITH RED BAND ---
-    # Crown
-    fill_rect(px, 7 + ox, 2 + oy, 9, 4, "k")
+    # --- 5. CURVED WOVEN STARDEW STRAW HAT WITH CRIMSON RIBBON ---
+    # Domed crown (rounded top corners!)
+    fill_rect(px, 8 + ox, 2 + oy, 7, 1, "kh")
+    fill_rect(px, 7 + ox, 3 + oy, 9, 3, "kh")
     fill_rect(px, 8 + ox, 3 + oy, 7, 2, "h2")
-    fill_rect(px, 8 + ox, 3 + oy, 3, 1, "h3")
-    fill_rect(px, 13 + ox, 3 + oy, 2, 2, "h1")
-    # Red hat ribbon
-    fill_rect(px, 8 + ox, 5 + oy, 7, 1, "rb")
-    # Wide brim
-    fill_rect(px, 4 + ox, 6 + oy, 15, 3, "k")
+    fill_rect(px, 8 + ox, 3 + oy, 4, 1, "h3")
+    put(px, 14 + ox, 3 + oy, "h1")
+    put(px, 14 + ox, 4 + oy, "h0")
+    # Subtle woven straw texture on crown
+    put(px, 10 + ox, 4 + oy, "h1")
+    put(px, 12 + ox, 4 + oy, "h1")
+    # Crimson ribbon band
+    fill_rect(px, 8 + ox, 5 + oy, 5, 1, "rb1")
+    fill_rect(px, 13 + ox, 5 + oy, 2, 1, "rb0")
+    # Gently curved drooping straw brim (arched at sides, never a stiff straight plank!)
+    fill_rect(px, 5 + ox, 6 + oy, 13, 1, "kh")
+    fill_rect(px, 4 + ox, 7 + oy, 15, 1, "kh")
+    fill_rect(px, 5 + ox, 8 + oy, 13, 1, "kh")
+    # Inner sunlit brim curve
+    fill_rect(px, 6 + ox, 6 + oy, 11, 1, "h2")
+    fill_rect(px, 7 + ox, 6 + oy, 5, 1, "h3")
     fill_rect(px, 5 + ox, 7 + oy, 13, 1, "h1")
-    fill_rect(px, 6 + ox, 7 + oy, 7, 1, "h2")
+    fill_rect(px, 6 + ox, 7 + oy, 6, 1, "h2")
     fill_rect(px, 14 + ox, 7 + oy, 4, 1, "h0")
+    # Soft drooping brim tips at edges
+    put(px, 4 + ox, 8 + oy, "kh")
+    put(px, 18 + ox, 8 + oy, "kh")
 
-    # --- 5. ARMS (POSABLE) ---
+    # --- 6. FRONT ARM (POSABLE) ---
     if arm_pose == "idle":
-        # Back arm (left) & front arm (right) resting at sides
-        fill_rect(px, 6 + ox, 14 + oy, 2, 4, "k")
-        put(px, 6 + ox, 15 + oy, "t2")
-        put(px, 6 + ox, 17 + oy, "s1")
-        fill_rect(px, 15 + ox, 14 + oy, 2, 4, "k")
+        put(px, 15 + ox, 15 + oy, "kt")
+        put(px, 16 + ox, 15 + oy, "kt")
+        put(px, 15 + ox, 16 + oy, "t1")
+        put(px, 16 + ox, 16 + oy, "kt")
+        put(px, 15 + ox, 17 + oy, "t0")
+        put(px, 16 + ox, 17 + oy, "kt")
+        put(px, 15 + ox, 18 + oy, "s1")
+        put(px, 16 + ox, 18 + oy, "ks")
+        put(px, 15 + ox, 19 + oy, "ks")
+    elif arm_pose == "walk_l":
+        # Front arm swings back-right slightly
         put(px, 15 + ox, 15 + oy, "t1")
-        put(px, 15 + ox, 17 + oy, "s1")
+        put(px, 16 + ox, 15 + oy, "kt")
+        put(px, 15 + ox, 16 + oy, "t0")
+        put(px, 16 + ox, 16 + oy, "kt")
+        put(px, 15 + ox, 17 + oy, "s0")
+        put(px, 16 + ox, 17 + oy, "ks")
+    elif arm_pose == "walk_r":
+        # Front arm swings forward-right
+        put(px, 15 + ox, 15 + oy, "t2")
+        put(px, 16 + ox, 15 + oy, "t1")
+        put(px, 17 + ox, 15 + oy, "kt")
+        put(px, 16 + ox, 16 + oy, "s2")
+        put(px, 17 + ox, 16 + oy, "ks")
+        put(px, 16 + ox, 17 + oy, "ks")
     elif arm_pose == "raise":
-        # Arms raised up/forward holding tool overhead
-        fill_rect(px, 14 + ox, 10 + oy, 3, 5, "k")
+        put(px, 15 + ox, 14 + oy, "kt")
         put(px, 15 + ox, 13 + oy, "t2")
+        put(px, 16 + ox, 13 + oy, "kt")
         put(px, 15 + ox, 12 + oy, "t1")
+        put(px, 16 + ox, 12 + oy, "kt")
         put(px, 15 + ox, 11 + oy, "s2")
+        put(px, 16 + ox, 11 + oy, "ks")
+        put(px, 15 + ox, 10 + oy, "ks")
     elif arm_pose == "forward":
-        # Arms extended forward toward tile
-        fill_rect(px, 14 + ox, 14 + oy, 5, 3, "k")
+        put(px, 15 + ox, 14 + oy, "kt")
+        put(px, 16 + ox, 14 + oy, "kt")
+        put(px, 17 + ox, 14 + oy, "ks")
         put(px, 15 + ox, 15 + oy, "t2")
         put(px, 16 + ox, 15 + oy, "t1")
         put(px, 17 + ox, 15 + oy, "s2")
+        put(px, 18 + ox, 15 + oy, "ks")
+        put(px, 15 + ox, 16 + oy, "kt")
+        put(px, 16 + ox, 16 + oy, "kt")
+        put(px, 17 + ox, 16 + oy, "ks")
     elif arm_pose == "down":
-        # Arms driving tool down into soil
-        fill_rect(px, 14 + ox, 15 + oy, 4, 4, "k")
+        put(px, 15 + ox, 15 + oy, "t2")
+        put(px, 16 + ox, 15 + oy, "kt")
         put(px, 15 + ox, 16 + oy, "t1")
-        put(px, 16 + ox, 17 + oy, "s1")
+        put(px, 16 + ox, 16 + oy, "t0")
+        put(px, 17 + ox, 16 + oy, "kt")
+        put(px, 16 + ox, 17 + oy, "s2")
+        put(px, 17 + ox, 17 + oy, "ks")
+        put(px, 16 + ox, 18 + oy, "ks")
     elif arm_pose == "celebrate":
-        # Both arms lifted happily (harvest!)
-        fill_rect(px, 5 + ox, 10 + oy, 3, 5, "k")
-        put(px, 6 + ox, 13 + oy, "t2")
-        put(px, 6 + ox, 11 + oy, "s2")
-        fill_rect(px, 15 + ox, 10 + oy, 3, 5, "k")
-        put(px, 16 + ox, 13 + oy, "t1")
-        put(px, 16 + ox, 11 + oy, "s2")
+        put(px, 15 + ox, 14 + oy, "kt")
+        put(px, 15 + ox, 13 + oy, "t1")
+        put(px, 16 + ox, 13 + oy, "kt")
+        put(px, 15 + ox, 12 + oy, "s2")
+        put(px, 16 + ox, 12 + oy, "ks")
+        put(px, 15 + ox, 11 + oy, "ks")
 
 
 def make_frame(row, col):
     px = new_frame()
 
-    # Row 0: Idle & Walk
+    # Row 0: Idle & Walk (natural arm swing + gentle Stardew bounce!)
     if row == 0:
         if col == 0 or col == 2:
             draw_farmer_base(px, body_dy=0, leg_mode="idle", arm_pose="idle")
         elif col == 1:
-            draw_farmer_base(px, body_dy=-1, leg_mode="walk_l", arm_pose="idle")
+            draw_farmer_base(px, body_dy=-1, leg_mode="walk_l", arm_pose="walk_l")
         else:
-            draw_farmer_base(px, body_dy=-1, leg_mode="walk_r", arm_pose="idle")
+            draw_farmer_base(px, body_dy=-1, leg_mode="walk_r", arm_pose="walk_r")
         return px
 
-    # Row 1: Spade / Vanga (farmer physically swings spade into soil)
+    # Row 1: Spade / Vanga
     if row == 1:
         if col == 0:
             draw_farmer_base(px, body_dy=-1, lean_x=-1, leg_mode="stance", arm_pose="raise")
-            # Spade held high
-            draw_line_px(px, 14, 11, 19, 3, "w1")
-            fill_rect(px, 18, 1, 4, 4, "k")
-            fill_rect(px, 19, 2, 2, 2, "m2")
+            draw_line_px(px, 14, 11, 19, 4, "w1")
+            put(px, 16, 8, "w2")
+            fill_rect(px, 18, 1, 4, 4, "km")
+            put(px, 19, 2, "m2")
+            put(px, 20, 2, "m1")
+            put(px, 19, 3, "m1")
+            put(px, 20, 3, "m0")
         elif col == 1:
             draw_farmer_base(px, body_dy=1, lean_x=1, leg_mode="stance", arm_pose="down")
-            # Spade driven down into soil
-            draw_line_px(px, 16, 16, 21, 23, "w1")
-            fill_rect(px, 19, 21, 4, 5, "k")
+            draw_line_px(px, 16, 16, 20, 22, "w1")
+            put(px, 18, 19, "w2")
+            fill_rect(px, 19, 21, 4, 5, "km")
             fill_rect(px, 20, 22, 2, 3, "m1")
             put(px, 20, 22, "m2")
+            put(px, 21, 24, "m0")
         elif col == 2:
             draw_farmer_base(px, body_dy=0, lean_x=1, leg_mode="stance", arm_pose="forward")
-            # Lifting clod
-            draw_line_px(px, 16, 15, 22, 19, "w1")
-            fill_rect(px, 20, 17, 4, 4, "k")
-            fill_rect(px, 21, 18, 2, 2, "m2")
-            put(px, 22, 16, "b1")
+            draw_line_px(px, 17, 15, 21, 19, "w1")
+            fill_rect(px, 20, 17, 4, 4, "km")
+            put(px, 21, 18, "m2")
+            put(px, 22, 18, "m1")
+            put(px, 21, 19, "m1")
+            put(px, 22, 19, "m0")
+            # Flying warm earth clod!
+            put(px, 22, 15, "cm2")
+            put(px, 23, 16, "cm1")
         else:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="idle", arm_pose="idle")
         return px
 
-    # Row 2: Rake / Rastrello (farmer reaches out & sweeps rake across ground)
+    # Row 2: Rake / Rastrello
     if row == 2:
         if col == 0:
             draw_farmer_base(px, body_dy=0, lean_x=1, leg_mode="stance", arm_pose="forward")
-            draw_line_px(px, 16, 15, 22, 21, "w1")
-            fill_rect(px, 20, 20, 4, 4, "k")
-            put(px, 21, 21, "m2")
-            put(px, 22, 22, "m1")
-            put(px, 21, 23, "m0")
-            put(px, 23, 23, "m0")
+            draw_line_px(px, 17, 15, 21, 20, "w1")
+            fill_rect(px, 19, 20, 5, 2, "km")
+            put(px, 20, 20, "m2")
+            put(px, 22, 20, "m1")
+            put(px, 19, 22, "km")
+            put(px, 21, 22, "km")
+            put(px, 23, 22, "km")
         elif col == 1:
             draw_farmer_base(px, body_dy=1, lean_x=0, leg_mode="stance", arm_pose="down")
-            draw_line_px(px, 15, 16, 19, 22, "w1")
-            fill_rect(px, 17, 21, 5, 3, "k")
-            put(px, 18, 22, "m2")
-            put(px, 20, 22, "m1")
+            draw_line_px(px, 16, 17, 19, 21, "w1")
+            fill_rect(px, 17, 21, 5, 2, "km")
+            put(px, 18, 21, "m2")
+            put(px, 20, 21, "m1")
+            put(px, 17, 23, "km")
+            put(px, 19, 23, "km")
+            put(px, 21, 23, "km")
         elif col == 2:
             draw_farmer_base(px, body_dy=0, lean_x=1, leg_mode="stance", arm_pose="forward")
-            draw_line_px(px, 16, 15, 22, 22, "w2")
-            fill_rect(px, 20, 21, 4, 3, "k")
-            put(px, 21, 22, "m2")
-            put(px, 22, 22, "m1")
+            draw_line_px(px, 17, 15, 21, 21, "w2")
+            fill_rect(px, 19, 21, 5, 2, "km")
+            put(px, 20, 21, "m2")
+            put(px, 22, 21, "m1")
+            put(px, 20, 23, "km")
+            put(px, 22, 23, "km")
         else:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="idle", arm_pose="idle")
         return px
 
-    # Row 3: Water / Annaffiatoio (farmer holds & tilts watering can with water stream)
+    # Row 3: Water / Annaffiatoio (iconic Stardew sky-blue watering can + sparkling stream!)
     if row == 3:
         if col == 0:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="stance", arm_pose="forward")
-            fill_rect(px, 16, 14, 6, 5, "k")
+            fill_rect(px, 17, 13, 4, 1, "kc")
+            fill_rect(px, 16, 14, 6, 5, "kc")
             fill_rect(px, 17, 15, 4, 3, "c1")
             put(px, 17, 15, "c2")
+            put(px, 18, 15, "c3")
+            put(px, 20, 17, "c0")
             put(px, 22, 15, "c1")
+            put(px, 22, 14, "kc")
         elif col == 1 or col == 2:
             draw_farmer_base(px, body_dy=1, lean_x=1, leg_mode="stance", arm_pose="forward")
-            # Tilted blue watering can
-            fill_rect(px, 16, 15, 6, 5, "k")
+            fill_rect(px, 16, 15, 6, 5, "kc")
             fill_rect(px, 17, 16, 4, 3, "c1")
-            put(px, 17, 16, "c2")
+            put(px, 17, 16, "c3")
+            put(px, 18, 16, "c2")
+            put(px, 20, 18, "c0")
+            put(px, 22, 17, "c1")
             put(px, 22, 18, "c0")
-            # Water stream droplets coming out of spout
             dy = 0 if col == 1 else 2
-            put(px, 22, 20 + dy, "c2")
-            put(px, 23, 21 + dy, "c1")
+            put(px, 22, 20 + dy, "c3")
+            put(px, 23, 21 + dy, "c2")
             put(px, 21, 22 + dy, "c2")
-            put(px, 23, 23 + dy, "c2")
+            put(px, 23, 23 + dy, "c1")
         else:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="idle", arm_pose="idle")
         return px
 
-    # Row 4: Seed / Semina (farmer tosses golden seeds by hand)
+    # Row 4: Seed / Semina
     if row == 4:
         if col == 0:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="stance", arm_pose="down")
             put(px, 17, 17, "sd")
+            put(px, 18, 18, "sd0")
         elif col == 1:
             draw_farmer_base(px, body_dy=-1, lean_x=1, leg_mode="stance", arm_pose="forward")
-            put(px, 19, 15, "sd")
-            put(px, 21, 14, "sd")
-            put(px, 22, 16, "sd")
+            put(px, 19, 14, "sd")
+            put(px, 21, 13, "sd")
+            put(px, 22, 15, "sd0")
+            put(px, 20, 16, "sd")
         elif col == 2:
             draw_farmer_base(px, body_dy=0, lean_x=1, leg_mode="stance", arm_pose="forward")
-            put(px, 20, 19, "sd")
-            put(px, 22, 20, "sd")
-            put(px, 21, 22, "sd")
+            put(px, 20, 18, "sd")
+            put(px, 22, 19, "sd")
+            put(px, 21, 21, "sd0")
+            put(px, 23, 22, "sd")
         else:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="idle", arm_pose="idle")
         return px
 
-    # Row 5: Harvest / Raccolta (farmer bends down then lifts hands up happily!)
+    # Row 5: Harvest / Raccolta (joyful Stardew celebration with happy eyes!)
     if row == 5:
         if col == 0:
             draw_farmer_base(px, body_dy=2, lean_x=1, leg_mode="stance", arm_pose="down")
         elif col == 1:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="stance", arm_pose="forward")
-            put(px, 18, 14, "lf")
+            put(px, 18, 13, "lf2")
+            put(px, 19, 14, "lf1")
+            put(px, 18, 14, "lf0")
         elif col == 2:
-            draw_farmer_base(px, body_dy=-1, lean_x=0, leg_mode="idle", arm_pose="celebrate")
+            draw_farmer_base(px, body_dy=-1, lean_x=0, leg_mode="idle", arm_pose="celebrate", happy=True)
         else:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="idle", arm_pose="idle")
         return px
 
-    # Row 6: Compost (farmer scatters rich dark compost crumbs onto the soil)
+    # Row 6: Compost
     if row == 6:
         if col == 0:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="stance", arm_pose="down")
-            # Scoop/handful of rich dark compost held forward
-            fill_rect(px, 16, 16, 4, 3, "k")
-            put(px, 17, 17, "w1")
+            fill_rect(px, 16, 16, 4, 3, "kb")
+            put(px, 17, 17, "w2")
             put(px, 18, 17, "cm1")
             put(px, 18, 16, "cm2")
         elif col == 1:
             draw_farmer_base(px, body_dy=-1, lean_x=1, leg_mode="stance", arm_pose="forward")
-            # Tossing compost crumbs outward in an arc
             put(px, 18, 15, "w1")
             put(px, 19, 14, "cm1")
             put(px, 21, 14, "cm2")
             put(px, 22, 16, "cm0")
             put(px, 20, 16, "cm1")
-            put(px, 22, 14, "lf")
+            put(px, 22, 14, "lf1")
         elif col == 2:
             draw_farmer_base(px, body_dy=1, lean_x=1, leg_mode="stance", arm_pose="forward")
-            # Dark compost crumbs scattering onto soil bed
             put(px, 19, 18, "cm1")
             put(px, 21, 19, "cm0")
             put(px, 22, 20, "cm2")
@@ -445,27 +599,25 @@ def make_frame(row, col):
             put(px, 22, 22, "cm0")
             put(px, 19, 23, "cm2")
             put(px, 21, 23, "cm1")
-            put(px, 23, 22, "lf")
+            put(px, 23, 22, "lf1")
         else:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="idle", arm_pose="idle")
         return px
 
-    # Row 7: Probe (farmer inserts metal soil probe into the ground and reads its indicator)
+    # Row 7: Probe / Sonda NPK
     if row == 7:
         if col == 0:
             draw_farmer_base(px, body_dy=0, lean_x=0, leg_mode="stance", arm_pose="forward")
-            # Holding sleek metal soil probe upright ready to insert
-            fill_rect(px, 18, 11, 3, 2, "k")
-            put(px, 19, 11, "m2")
+            fill_rect(px, 18, 11, 3, 2, "km")
+            put(px, 19, 11, "py")
             draw_line_px(px, 19, 13, 19, 20, "m1")
             put(px, 19, 14, "m2")
             put(px, 19, 21, "pg")
             put(px, 19, 22, "py")
         elif col == 1:
             draw_farmer_base(px, body_dy=1, lean_x=1, leg_mode="stance", arm_pose="down")
-            # Driving probe down into the soil
-            fill_rect(px, 19, 15, 3, 2, "k")
-            put(px, 20, 15, "m2")
+            fill_rect(px, 19, 15, 3, 2, "km")
+            put(px, 20, 15, "py")
             draw_line_px(px, 20, 17, 20, 24, "m1")
             put(px, 20, 18, "m2")
             put(px, 20, 16, "pg")
@@ -473,8 +625,7 @@ def make_frame(row, col):
             put(px, 21, 24, "cm1")
         elif col == 2:
             draw_farmer_base(px, body_dy=0, lean_x=1, leg_mode="stance", arm_pose="forward")
-            # Probe planted in soil; farmer reads glowing green/yellow indicator
-            fill_rect(px, 19, 14, 3, 2, "k")
+            fill_rect(px, 19, 14, 3, 2, "km")
             put(px, 20, 14, "py")
             put(px, 20, 15, "pg")
             put(px, 21, 13, "py")
@@ -504,10 +655,10 @@ def generate():
 
     write_png(os.path.join(TILES_DIR, "farmer_sheet.png"), sw, sh, sheet)
 
-    # 5x zoomed preview on warm parchment background
+    # 5x zoomed QA preview on warm Stardew parchment
     scale = 5
     pw, ph = sw * scale, sh * scale
-    prev = [(238, 228, 206, 255)] * (pw * ph)
+    prev = [(242, 224, 186, 255)] * (pw * ph)
     for y in range(sh):
         for x in range(sw):
             col = sheet[y * sw + x]
@@ -516,7 +667,7 @@ def generate():
                     idx = (y * scale + sy) * pw + (x * scale + sx)
                     prev[idx] = blend_over(prev[idx], col)
     write_png(os.path.join(PREVIEW_DIR, "farmer_sheet_preview.png"), pw, ph, prev)
-    print("Generated detailed 24x28 Stardew-style farmer_sheet.png (4x8)!")
+    print("Generated Stardew-style 24x28 farmer_sheet.png (4x8)!")
 
 
 if __name__ == "__main__":

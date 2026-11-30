@@ -110,7 +110,7 @@ func _ready() -> void:
 	crops_tex = Lighting25DScript.build_auto_lit_texture(_load_pixel_texture("res://assets/tiles/crops_atlas.png"), 1.6, "cylindrical", 16, 0)
 	farmer_tex = Lighting25DScript.build_auto_lit_texture(_load_pixel_texture("res://assets/tiles/farmer_sheet.png"), 1.4, "cylindrical", int(FARMER_W), 0)
 	cloud_tex = _load_pixel_texture("res://assets/tiles/cloud_shadows.png")
-	_tractor_tex = Lighting25DScript.build_auto_lit_texture(_build_tractor_texture(), 1.8, "cylindrical", 32, 0)
+	_tractor_tex = Lighting25DScript.build_auto_lit_texture(_load_pixel_texture("res://assets/tiles/tractor.png"), 1.8, "cylindrical", 32, 0)
 	_init_weather_drops()
 	_init_cloud_shadows()
 	_init_wind_motes()
@@ -1118,81 +1118,3 @@ func _draw_country_road() -> void:
 		var alpha: float = clampf(float(sm["life"]) / maxf(0.01, float(sm["max_life"])), 0.0, 1.0) * 0.72
 		draw_circle(sm["pos"] as Vector2, float(sm["radius"]), Color(0.92, 0.92, 0.94, alpha))
 
-
-func _build_tractor_texture() -> Texture2D:
-	## Procedural crisp 32x24 3/4 top-down red mini-tractor facing right
-	## (shows sunlit top hood plane, wide rear fenders, far-side wheel peek & 3/4 tread).
-	var img := Image.create(32, 24, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var outline := Color(0.14, 0.09, 0.08)
-	var red_main := Color(0.82, 0.22, 0.18)
-	var red_hi := Color(0.96, 0.40, 0.30)
-	var red_dark := Color(0.56, 0.13, 0.11)
-	var tire := Color(0.18, 0.18, 0.20)
-	var tire_hi := Color(0.32, 0.33, 0.38)
-	var rim := Color(0.94, 0.78, 0.28)
-	var metal := Color(0.45, 0.48, 0.54)
-	var metal_hi := Color(0.74, 0.78, 0.84)
-	var seat_col := Color(0.36, 0.22, 0.12)
-	var seat_hi := Color(0.54, 0.36, 0.22)
-	var lamp := Color(1.0, 0.94, 0.56)
-
-	var fill_r := func(x0: int, y0: int, w: int, h: int, col: Color) -> void:
-		for yy: int in range(y0, y0 + h):
-			for xx: int in range(x0, x0 + w):
-				if xx >= 0 and xx < 32 and yy >= 0 and yy < 24:
-					img.set_pixel(xx, yy, col)
-
-	# Far-side rear tire peek (true 3/4 top-down depth)
-	fill_r.call(7, 10, 7, 5, outline)
-	fill_r.call(8, 11, 5, 3, tire_hi)
-
-	# Exhaust pipe (front-right hood)
-	fill_r.call(24, 2, 3, 7, outline)
-	fill_r.call(25, 3, 1, 6, metal_hi)
-	fill_r.call(24, 2, 2, 1, metal)
-
-	# Steering column & wheel seen from 3/4 above
-	fill_r.call(15, 5, 2, 5, outline)
-	fill_r.call(13, 4, 5, 3, outline)
-	fill_r.call(14, 5, 3, 1, metal_hi)
-
-	# Driver seat cushion with 3/4 top lip
-	fill_r.call(6, 7, 7, 5, outline)
-	fill_r.call(7, 8, 5, 3, seat_col)
-	fill_r.call(7, 8, 5, 1, seat_hi)
-
-	# Tractor hood & body (bright sunlit top hood plane + side body + dark underside)
-	fill_r.call(14, 7, 14, 10, outline)
-	fill_r.call(15, 8, 12, 3, red_hi)
-	fill_r.call(15, 11, 12, 3, red_main)
-	fill_r.call(15, 14, 12, 2, red_dark)
-	# Engine grille vents
-	fill_r.call(20, 11, 5, 4, metal)
-	fill_r.call(21, 12, 3, 1, outline)
-	fill_r.call(21, 14, 3, 1, outline)
-	# Headlight
-	fill_r.call(27, 10, 2, 3, lamp)
-
-	# Rear fender with 3/4 top surface
-	fill_r.call(4, 10, 12, 7, outline)
-	fill_r.call(5, 11, 10, 2, red_hi)
-	fill_r.call(5, 13, 10, 3, red_main)
-
-	# Big rear wheel (x=4..13, y=13..22) with 3/4 top tread
-	fill_r.call(5, 13, 8, 10, outline)
-	fill_r.call(4, 14, 10, 8, outline)
-	fill_r.call(5, 14, 8, 8, tire)
-	fill_r.call(6, 14, 6, 2, tire_hi)
-	fill_r.call(7, 16, 4, 4, rim)
-	fill_r.call(8, 17, 2, 2, metal)
-
-	# Smaller front wheel (x=22..28, y=16..22)
-	fill_r.call(23, 16, 5, 7, outline)
-	fill_r.call(22, 17, 7, 5, outline)
-	fill_r.call(23, 17, 5, 5, tire)
-	fill_r.call(24, 17, 3, 1, tire_hi)
-	fill_r.call(24, 18, 3, 3, rim)
-	fill_r.call(25, 19, 1, 1, metal)
-
-	return ImageTexture.create_from_image(img)

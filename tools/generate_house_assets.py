@@ -206,10 +206,10 @@ def draw_floor_tiles(c: Canvas) -> None:
             c.rect(ox, py0 + 7, 16, 1, lo)     # subtle underside bevel
             jx = butt_x[v][p]
             c.rect(ox + jx, py0 + 1, 1, 6, F0) # soft staggered plank joint
-            # Whisper-soft wood grain flecks
-            gx = (jx + 5) % 12
-            c.rect(ox + gx, py0 + 3, 3, 1, lo)
-            c.rect(ox + (gx + 5) % 12, py0 + 5, 2, 1, hi)
+            # Ultra-subtle silky wood sheen (zero repeating dark dashes!)
+            if (v + p) % 2 == 0:
+                gx = (jx + 5) % 12
+                c.rect(ox + gx, py0 + 4, 2, 1, hi)
 
     # (4, 0): Stardew Ornate Crimson Woven Rug Center (rich subtle damask, zero harsh lines!)
     ox = 4 * 16
