@@ -156,38 +156,103 @@ def parse_sprite(lines, w=16, h=16, bg="."):
 
 
 def make_organic_grass(variant=0):
-    """Soft, calm meadow grass with subtle sunlit tufts (Stardew style, low noise)."""
+    """Calm, lush Stardew spring meadow grass (zero repeating stark-white dots, soft warm tufts)."""
     px = new_canvas(16, 16, P["g2"])
-    # Subtle soft patch variation
+    # Very gentle, low-contrast organic meadow mottling
+    for y in range(16):
+        for x in range(16):
+            h = ((x + variant * 7) * 31 + (y + variant * 13) * 17) % 37
+            if h == 0:
+                px[y * 16 + x] = P["g3"]
+            elif h == 1 and (x + y) % 3 == 0:
+                px[y * 16 + x] = P["g1"]
     if variant == 0:
-        # Clean calm grass with 2 gentle tufts
-        for x, y in [(3, 5), (4, 5), (4, 4), (11, 12), (12, 12), (11, 11)]:
+        # Clean breathing meadow with 1 soft clover tuft
+        for x, y in [(4, 6), (5, 6), (5, 5)]:
             px[y * 16 + x] = P["g1"]
-        for x, y in [(4, 3), (12, 10), (8, 7), (9, 7)]:
-            px[y * 16 + x] = P["g3"]
+        px[4 * 16 + 5] = P["g3"]
     elif variant == 1:
-        # Organic grass tufts + tiny wildflower cluster (no circular blotch)
-        for x, y in [(6, 6), (7, 6), (8, 7), (7, 8), (5, 7), (9, 8)]:
+        # Soft sunlit leaf patch (no glaring white dot!)
+        for x, y in [(9, 4), (10, 4), (10, 5), (9, 5)]:
             px[y * 16 + x] = P["g3"]
+        px[11 * 16 + 3] = P["g1"]
         px[11 * 16 + 4] = P["g1"]
-        px[10 * 16 + 4] = P["wh"]
-        px[11 * 16 + 5] = P["g1"]
-        px[4 * 16 + 11] = P["y1"]
-        px[5 * 16 + 11] = P["g1"]
+        px[10 * 16 + 3] = P["g3"]
     elif variant == 2:
-        # Gentle grass blades
-        for x, y in [(2, 10), (3, 10), (3, 9), (9, 4), (10, 4), (10, 3), (13, 13)]:
+        # Gentle shaded grass tuft
+        for x, y in [(11, 10), (12, 10), (11, 11)]:
             px[y * 16 + x] = P["g1"]
-        for x, y in [(3, 8), (10, 2), (6, 12), (7, 12)]:
-            px[y * 16 + x] = P["g3"]
+        px[9 * 16 + 12] = P["g3"]
     else:
-        # Very clean tile so meadow breathes
-        for x, y in [(6, 6), (7, 6), (12, 9)]:
-            px[y * 16 + x] = P["g3"]
+        # Calm open grass with 1 delicate soft buttercup bud
+        px[6 * 16 + 7] = P["g3"]
+        px[7 * 16 + 7] = P["g3"]
+        px[13 * 16 + 11] = P["g1"]
+        px[12 * 16 + 11] = (230, 210, 120, 255)
     return px
 
 
-def make_soil_autotile_cell(mask, style="rastrellato", wet=False, waterlogged=False):
+_VANGATO_FIELD_CACHE = None
+
+
+def _get_vangato_rough_furrows_32():
+    """
+    32x32 seamless rough hand-spaded furrows (2x2 tile variants).
+    Uneven wavy earth ridges that naturally transition into smooth 'rastrellato' rows.
+    """
+    global _VANGATO_FIELD_CACHE
+    if _VANGATO_FIELD_CACHE is not None:
+        return _VANGATO_FIELD_CACHE
+
+    w, h = 32, 32
+    height = [[0.0] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            row_id = int(y / (32.0 / 6.0)) % 6
+            wobble = (
+                0.55 * math.sin(2.0 * math.pi * (x + row_id * 7) / 32.0)
+                + 0.35 * math.cos(2.0 * math.pi * (x * 2 - row_id * 5) / 32.0)
+            )
+            phase = ((y + wobble) / (32.0 / 6.0)) * 2.0 * math.pi
+            ridge = 0.5 + 0.5 * math.sin(phase)
+            lump = (
+                0.55
+                + 0.25 * math.sin(2.0 * math.pi * (x * 3 + row_id * 11) / 32.0)
+                + 0.20 * math.cos(2.0 * math.pi * (x * 5 - y * 2) / 32.0)
+            )
+            height[y][x] = ridge * (0.65 + 0.45 * lump)
+
+    tokens = [["2"] * w for _ in range(h)]
+    normals = [[(0.0, 0.0)] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            h_c = height[y][x]
+            h_l = height[y][(x - 1) % w]
+            h_r = height[y][(x + 1) % w]
+            h_u = height[(y - 1) % h][x]
+            h_d = height[(y + 1) % h][x]
+
+            nx = max(-0.36, min(0.36, (h_l - h_r) * 0.36))
+            ny = max(-0.46, min(0.46, (h_u - h_d) * 0.46))
+            normals[y][x] = (nx, ny)
+
+            if h_c < 0.23:
+                tokens[y][x] = "1"
+            elif h_c > 0.72 and (h_c - h_u) > -0.10:
+                if h_c > 0.94 and ((x * 3 + y * 7) % 5 == 0):
+                    tokens[y][x] = "4"
+                else:
+                    tokens[y][x] = "3"
+            elif (h_c - h_d) > 0.16 and h_c < 0.44:
+                tokens[y][x] = "1"
+            else:
+                tokens[y][x] = "2"
+
+    _VANGATO_FIELD_CACHE = (tokens, normals)
+    return _VANGATO_FIELD_CACHE
+
+
+def make_soil_autotile_cell(mask, style="rastrellato", wet=False, waterlogged=False, variant=0):
     """
     Generates one 16x16 soil tile for 4-bit mask:
       bit 0 (1): North connected
@@ -198,6 +263,7 @@ def make_soil_autotile_cell(mask, style="rastrellato", wet=False, waterlogged=Fa
       - Seamless merging between connected neighbors
       - Organic rounded outer corners (3px radius)
       - 3/4 Stardew-style recessed top shadow lip + warm raised bottom rim
+      - 2x2 seamless macro-tiling (variant 0..3) for rough hand-spaded 'vangato' furrows
     """
     n = bool(mask & 1)
     e = bool(mask & 2)
@@ -251,37 +317,37 @@ def make_soil_autotile_cell(mask, style="rastrellato", wet=False, waterlogged=Fa
                 return False
         return True
 
-    # 1. Fill soil interior with organic texture
+    v_tokens = None
+    v_ox = (variant & 1) * 16
+    v_oy = ((variant >> 1) & 1) * 16
+    if style == "vangato":
+        v_tokens, _ = _get_vangato_rough_furrows_32()
+    v_cmap = {"1": c_dark, "2": c_mid, "3": c_light, "4": c_crumb}
+
+    # 1. Fill soil interior with organic rough spaded furrows (vangato) or smooth 3D furrows (rastrellato)
     for y in range(16):
         for x in range(16):
             if not is_inside(x, y):
                 continue
             col = c_mid
             if style == "vangato":
-                # Sculpted rounded dirt clods (organic bumpy texture)
-                h = ((x * 37 + y * 17) ^ (x * 11)) & 15
-                if (x + y * 2) % 5 == 0:
-                    col = c_dark
-                elif h == 2 or h == 9:
-                    col = c_light
-                elif h == 5:
-                    col = c_crumb
+                col = v_cmap[v_tokens[(v_oy + y) % 32][(v_ox + x) % 32]]
             else:
-                # Rastrellato: soft continuous horizontal seedbed rows
-                row_mod = y % 4
+                # Rastrellato: 3 plush rounded horizontal furrows per 16px (soft crest + warm valley)
+                row_mod = y % 5
                 if row_mod == 0:
                     col = c_dark
                 elif row_mod == 1:
                     col = c_light
                 elif row_mod == 2:
+                    col = c_crumb if ((x + y * 3) % 7 == 0) else c_light
+                elif row_mod == 3:
                     col = c_mid
                 else:
-                    col = c_mid
-                    if (x * 13 + y * 7) % 11 == 0:
-                        col = c_dark
+                    col = c_dark if ((x + y) % 3 == 0) else c_mid
             px[y * 16 + x] = col
 
-    # 2. Apply 3/4 Depth Rim Shading (recessed top shadow, warm bottom highlight, soft side bevel)
+    # 2. Apply soft 3/4 Depth Rim Shading (recessed top lip, sunlit bottom bevel, natural grass blend)
     for y in range(16):
         for x in range(16):
             if not is_inside(x, y):
@@ -294,19 +360,16 @@ def make_soil_autotile_cell(mask, style="rastrellato", wet=False, waterlogged=Fa
             right_open = (x == 15 and not e) or (x < 15 and not is_inside(x + 1, y))
 
             if above_open:
-                # Dark recessed lip under overhanging grass
-                px[y * 16 + x] = P["k"] if not wet else c_lip
+                # Soft dark-earth edge (no harsh black border) with occasional overhanging grass tip
+                px[y * 16 + x] = P["g0"] if ((x + mask) % 5 == 0) else c_lip
             elif above2_open:
-                # Inner cast shadow from the grass edge (gives real 3D recessed depth!)
-                px[y * 16 + x] = c_lip
+                px[y * 16 + x] = c_dark
             elif below_open:
-                # Bottom edge dark outline resting against grass
                 px[y * 16 + x] = c_lip
             elif below2_open:
-                # Warm sunlit bottom rim catching the light
                 px[y * 16 + x] = c_light
             elif left_open or right_open:
-                px[y * 16 + x] = c_lip
+                px[y * 16 + x] = c_dark
 
     # 3. Subtle outer drop shadow below the bottom edge onto the grass
     if not s:
@@ -327,6 +390,83 @@ def make_soil_autotile_cell(mask, style="rastrellato", wet=False, waterlogged=Fa
     return px
 
 
+def _enc_n(nx, ny, nz):
+    l = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if l < 1e-6:
+        return (128, 128, 255, 255)
+    nx /= l
+    ny /= l
+    nz /= l
+    return (
+        max(0, min(255, int(round((nx * 0.5 + 0.5) * 255.0)))),
+        max(0, min(255, int(round((ny * 0.5 + 0.5) * 255.0)))),
+        max(0, min(255, int(round((nz * 0.5 + 0.5) * 255.0)))),
+        255,
+    )
+
+
+def make_soil_normal_cell(mask, style="rastrellato", variant=0):
+    """Sculpted 1:1 2.5D normal map for soil_autotile.png: true 3D raised furrows & rough spaded ridges!"""
+    n = bool(mask & 1)
+    e = bool(mask & 2)
+    s = bool(mask & 4)
+    w = bool(mask & 8)
+    top_y = 0 if n else 1
+    bot_y = 15 if s else 14
+    left_x = 0 if w else 1
+    right_x = 15 if e else 14
+
+    def is_inside(x, y):
+        if x < left_x or x > right_x or y < top_y or y > bot_y:
+            return False
+        if not n and not w and ((left_x + 3) - x) > 0 and ((top_y + 3) - y) > 0 and ((left_x + 3 - x) ** 2 + (top_y + 3 - y) ** 2) > 10:
+            return False
+        if not n and not e and (x - (right_x - 3)) > 0 and ((top_y + 3) - y) > 0 and ((x - (right_x - 3)) ** 2 + (top_y + 3 - y) ** 2) > 10:
+            return False
+        if not s and not w and ((left_x + 3) - x) > 0 and (y - (bot_y - 3)) > 0 and ((left_x + 3 - x) ** 2 + (y - (bot_y - 3)) ** 2) > 10:
+            return False
+        if not s and not e and (x - (right_x - 3)) > 0 and (y - (bot_y - 3)) > 0 and ((x - (right_x - 3)) ** 2 + (y - (bot_y - 3)) ** 2) > 10:
+            return False
+        return True
+
+    v_normals = None
+    v_ox = (variant & 1) * 16
+    v_oy = ((variant >> 1) & 1) * 16
+    if style == "vangato":
+        _, v_normals = _get_vangato_rough_furrows_32()
+
+    px = new_canvas(16, 16, (128, 128, 255, 255))
+    for y in range(16):
+        for x in range(16):
+            if not is_inside(x, y):
+                continue
+            above_open = (y == 0 and not n) or (y > 0 and not is_inside(x, y - 1))
+            below_open = (y == 15 and not s) or (y < 15 and not is_inside(x, y + 1))
+            left_open = (x == 0 and not w) or (x > 0 and not is_inside(x - 1, y))
+            right_open = (x == 15 and not e) or (x < 15 and not is_inside(x + 1, y))
+
+            if above_open:
+                nx, ny = 0.0, 0.56
+            elif below_open:
+                nx, ny = 0.0, -0.46
+            elif left_open:
+                nx, ny = 0.45, 0.0
+            elif right_open:
+                nx, ny = -0.45, 0.0
+            elif style == "vangato":
+                nx, ny = v_normals[(v_oy + y) % 32][(v_ox + x) % 32]
+            else:
+                # Smooth 3D raised horizontal furrows!
+                row_mod = y % 5
+                # 0=valley, 1=north slope (-Y), 2=crest (0), 3=south slope (+Y), 4=valley
+                ny_map = [0.22, -0.52, -0.10, 0.48, 0.28]
+                nx = 0.0
+                ny = ny_map[row_mod]
+            nz = math.sqrt(max(0.25, 1.0 - min(0.75, nx * nx + ny * ny)))
+            px[y * 16 + x] = _enc_n(nx, ny, nz)
+    return px
+
+
 def make_inner_corner_patch(corner):
     """
     Small 16x16 transparent overlay with a soft rounded grass notch in one corner
@@ -335,9 +475,9 @@ def make_inner_corner_patch(corner):
     """
     px = new_canvas(16, 16, (0, 0, 0, 0))
     if corner == 0: # NW
-        pts = [(0, 0, "g2"), (1, 0, "g1"), (0, 1, "g1"), (2, 0, "k"), (1, 1, "k"), (0, 2, "k")]
+        pts = [(0, 0, "g2"), (1, 0, "g1"), (0, 1, "g1"), (2, 0, "sd0"), (1, 1, "sd0"), (0, 2, "sd0")]
     elif corner == 1: # NE
-        pts = [(15, 0, "g2"), (14, 0, "g1"), (15, 1, "g1"), (13, 0, "k"), (14, 1, "k"), (15, 2, "k")]
+        pts = [(15, 0, "g2"), (14, 0, "g1"), (15, 1, "g1"), (13, 0, "sd0"), (14, 1, "sd0"), (15, 2, "sd0")]
     elif corner == 2: # SW
         pts = [(0, 15, "g2"), (1, 15, "g1"), (0, 14, "g1"), (2, 15, "sd0"), (1, 14, "sd0"), (0, 13, "sd0")]
     else: # SE
@@ -1247,6 +1387,46 @@ def make_cloud_shadow_variant(variant):
     return px
 
 
+def soften_crop_outlines(px, w=16, h=20):
+    """
+    Stardew Valley botanical outline pass: replaces harsh dark-brown outline pixels (P['k'])
+    with rich material-matched dark hues based on neighboring crop pixels (deep forest green
+    around foliage, deep crimson around tomatoes/radishes, warm umber around stakes).
+    """
+    out = list(px)
+    k_col = P["k"]
+    green_set = {P["g0"], P["g1"], P["g2"], P["g3"], P["g4"], P["g5"], P["c0"], P["c1"], P["c2"], P["c3"]}
+    red_set = {P["r0"], P["r1"], P["r2"], P["r3"]}
+    pink_set = {P["pk0"], P["pk1"], P["pk2"]}
+    wood_set = {P["b0"], P["b1"], P["b2"], P["b3"], P["st0"], P["st1"], P["st2"]}
+    for y in range(h):
+        for x in range(w):
+            if px[y * w + x] != k_col:
+                continue
+            g_cnt = r_cnt = p_cnt = w_cnt = 0
+            for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < w and 0 <= ny < h:
+                    nc = px[ny * w + nx]
+                    if nc in green_set:
+                        g_cnt += 1
+                    elif nc in red_set:
+                        r_cnt += 1
+                    elif nc in pink_set:
+                        p_cnt += 1
+                    elif nc in wood_set:
+                        w_cnt += 1
+            if r_cnt > 0 and r_cnt >= g_cnt:
+                out[y * w + x] = (92, 22, 24, 255)
+            elif p_cnt > 0 and p_cnt >= g_cnt:
+                out[y * w + x] = (104, 38, 66, 255)
+            elif g_cnt > 0 and g_cnt >= w_cnt:
+                out[y * w + x] = (28, 60, 26, 255)
+            elif w_cnt > 0:
+                out[y * w + x] = (62, 38, 24, 255)
+    return out
+
+
 def generate_all():
     # 1. field_atlas.png (8 cols x 3 rows of 16x16 = 128 x 48)
     # Row 0: 4 organic grass variants + 4 inner-corner grass bevel patches (NW, NE, SW, SE)
@@ -1265,27 +1445,36 @@ def generate_all():
     for i, tool in enumerate(["spade", "rake", "water", "inspect"]):
         stamp(atlas, aw, i * 16, 32, make_tool_icon(tool), 16, 16)
     write_png(os.path.join(TILES_DIR, "field_atlas.png"), aw, ah, atlas)
+    # Matching velvety flat normal map for field_atlas.png (eliminates all grass grid seams!)
+    atlas_n = new_canvas(aw, ah, (128, 128, 255, 255))
+    write_png(os.path.join(TILES_DIR, "field_atlas_n.png"), aw, ah, atlas_n)
 
-    # 2. soil_autotile.png (16 cols x 5 rows of 16x16 = 256 x 80)
-    # Row 0: vangato dry
-    # Row 1: vangato wet
-    # Row 2: rastrellato dry
-    # Row 3: rastrellato wet
-    # Row 4: rastrellato waterlogged
-    sw, sh = 16 * 16, 5 * 16
-    soil_atlas = new_canvas(sw, sh)
+    # 2. soil_autotile.png + sculpted soil_autotile_n.png (16 cols x 11 rows of 16x16 = 256 x 176)
+    # Rows 0..4 preserve original indices; rows 5..7 (dry) & 8..10 (wet) hold 2x2 seamless vangato variants 1..3
     rows_cfg = [
-        ("vangato", False, False),
-        ("vangato", True, False),
-        ("rastrellato", False, False),
-        ("rastrellato", True, False),
-        ("rastrellato", True, True),
+        ("vangato", False, False, 0),
+        ("vangato", True, False, 0),
+        ("rastrellato", False, False, 0),
+        ("rastrellato", True, False, 0),
+        ("rastrellato", True, True, 0),
+        ("vangato", False, False, 1),
+        ("vangato", False, False, 2),
+        ("vangato", False, False, 3),
+        ("vangato", True, False, 1),
+        ("vangato", True, False, 2),
+        ("vangato", True, False, 3),
     ]
-    for r_idx, (st_name, is_wet, is_wl) in enumerate(rows_cfg):
+    sw, sh = 16 * 16, len(rows_cfg) * 16
+    soil_atlas = new_canvas(sw, sh)
+    soil_atlas_n = new_canvas(sw, sh, (128, 128, 255, 255))
+    for r_idx, (st_name, is_wet, is_wl, var_idx) in enumerate(rows_cfg):
         for mask in range(16):
-            cell_px = make_soil_autotile_cell(mask, st_name, is_wet, is_wl)
+            cell_px = make_soil_autotile_cell(mask, st_name, is_wet, is_wl, variant=var_idx)
             stamp(soil_atlas, sw, mask * 16, r_idx * 16, cell_px, 16, 16)
+            norm_px = make_soil_normal_cell(mask, st_name, variant=var_idx)
+            stamp(soil_atlas_n, sw, mask * 16, r_idx * 16, norm_px, 16, 16)
     write_png(os.path.join(TILES_DIR, "soil_autotile.png"), sw, sh, soil_atlas)
+    write_png(os.path.join(TILES_DIR, "soil_autotile_n.png"), sw, sh, soil_atlas_n)
 
     # 3. crops_atlas.png (6 cols x 5 rows of 16x20 = 96 x 100)
     cw, ch = 6 * 16, 5 * 20
@@ -1293,7 +1482,7 @@ def generate_all():
     crop_ids = ["ravanello", "pomodoro", "cavolo_verza", "piselli", "trifoglio"]
     for r_idx, cid in enumerate(crop_ids):
         for st in range(6):
-            c_px = make_crop_3d(cid, st)
+            c_px = soften_crop_outlines(make_crop_3d(cid, st))
             stamp(crops_atlas, cw, st * 16, r_idx * 20, c_px, 16, 20)
     write_png(os.path.join(TILES_DIR, "crops_atlas.png"), cw, ch, crops_atlas)
 
@@ -1324,7 +1513,7 @@ def generate_all():
         write_png(os.path.join(UI_DIR, name), 16, 16, tile)
 
     for cid in crop_ids:
-        full = make_crop_3d(cid, 4)
+        full = soften_crop_outlines(make_crop_3d(cid, 4))
         # Take rows 1..17 so full crop fits cleanly inside 16x16 UI icon
         cropped = full[1 * 16 : 17 * 16]
         write_png(os.path.join(UI_DIR, f"icon_{cid}.png"), 16, 16, cropped)
@@ -1363,7 +1552,8 @@ def generate_all():
         wet = gy <= 3
         st_name = "vangato" if (gx >= 6 and gy >= 5) else "rastrellato"
         wl = (gx == 1 and gy == 1)
-        tile = make_soil_autotile_cell(mask, st_name, wet=wet, waterlogged=wl)
+        v_idx = (gx & 1) | ((gy & 1) << 1)
+        tile = make_soil_autotile_cell(mask, st_name, wet=wet, waterlogged=wl, variant=v_idx)
         stamp(mock, mw, gx * 16, gy * 16, tile, 16, 16, alpha_blend=True)
         # Inner corner bevels
         if (mask & 1) and (mask & 8) and (gx - 1, gy - 1) not in bed_cells:
@@ -1384,7 +1574,7 @@ def generate_all():
         (1, 6, "cavolo_verza", 4), (2, 6, "cavolo_verza", 4), (3, 6, "cavolo_verza", 4), (4, 6, "ravanello", 4),
     ]
     for (gx, gy, cid, st) in sorted(demo_crops, key=lambda item: item[1]):
-        c_px = make_crop_3d(cid, st)
+        c_px = soften_crop_outlines(make_crop_3d(cid, st))
         stamp(mock, mw, gx * 16, gy * 16 - 4, c_px, 16, 20, alpha_blend=True)
 
     # Scale 5x for visual QA
