@@ -9,7 +9,7 @@ enum SoilState {
 }
 
 var width: int = 10
-var height: int = 30
+var height: int = 14
 var config: Dictionary = {}
 var crops_db: Dictionary = {}
 var cells: Array[Dictionary] = []
@@ -24,7 +24,7 @@ func _init(balance_config: Dictionary = {}, crops: Dictionary = {}) -> void:
 	crops_db = crops
 	var grid_cfg: Dictionary = config.get("grid", {})
 	width = int(grid_cfg.get("width", 10))
-	height = int(grid_cfg.get("height", 30))
+	height = int(grid_cfg.get("height", 14))
 	var energy_cfg: Dictionary = config.get("energy", {})
 	max_energy = int(energy_cfg.get("max_energy", 100))
 	energy = max_energy
@@ -123,8 +123,11 @@ func to_dict() -> Dictionary:
 
 
 func from_dict(data: Dictionary) -> void:
-	width = maxi(1, int(data.get("width", width)))
-	height = maxi(1, int(data.get("height", height)))
+	var grid_cfg: Dictionary = config.get("grid", {})
+	var cfg_w: int = maxi(1, int(grid_cfg.get("width", width)))
+	var cfg_h: int = maxi(1, int(grid_cfg.get("height", height)))
+	width = mini(maxi(1, int(data.get("width", cfg_w))), cfg_w)
+	height = mini(maxi(1, int(data.get("height", cfg_h))), cfg_h)
 	max_energy = maxi(1, int(data.get("max_energy", max_energy)))
 	energy = clampi(int(data.get("energy", max_energy)), 0, max_energy)
 	coins = int(data.get("coins", coins))

@@ -29,6 +29,7 @@ class SlotButton extends Button:
 
 signal closed
 signal inventory_changed
+signal eat_requested(container: String, index: int)
 signal repair_requested(container: String, index: int)
 signal sell_crops_requested
 signal refill_seeds_requested
@@ -44,6 +45,7 @@ var _hotbar_slots: Array[Dictionary] = []
 var _backpack_slots: Array[Dictionary] = []
 var _info_title_lbl: Label
 var _info_detail_lbl: Label
+var _eat_btn: Button
 var _repair_btn: Button
 var _icon_cache: Dictionary = {}
 
@@ -177,6 +179,16 @@ func _build_ui() -> void:
 	_info_detail_lbl.add_theme_font_size_override("font_size", 11)
 	_info_detail_lbl.add_theme_color_override("font_color", Color(0.82, 0.78, 0.70))
 	info_text_vbox.add_child(_info_detail_lbl)
+
+	_eat_btn = _make_action_button("Mangia (+10)", Color(0.28, 0.56, 0.30))
+	_eat_btn.custom_minimum_size = Vector2(96, 34)
+	_eat_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_eat_btn.visible = false
+	_eat_btn.pressed.connect(func() -> void:
+		if not _selected_container.is_empty() and _selected_index >= 0:
+			eat_requested.emit(_selected_container, _selected_index)
+	)
+	info_hbox.add_child(_eat_btn)
 
 	_repair_btn = _make_action_button("Ripara (15 €)", Color(0.24, 0.52, 0.62))
 	_repair_btn.custom_minimum_size = Vector2(96, 34)
@@ -592,6 +604,7 @@ func _refresh_info_strip() -> void:
 	if _inv == null or _selected_container.is_empty() or _selected_index < 0:
 		_info_title_lbl.text = "Seleziona o trascina uno slot"
 		_info_detail_lbl.text = "Trascina un oggetto tra Zaino e Hotbar (o tocca 2 slot)."
+		_eat_btn.visible = false
 		_repair_btn.visible = false
 		return
 
@@ -602,6 +615,7 @@ func _refresh_info_strip() -> void:
 			_selected_index + 1,
 		]
 		_info_detail_lbl.text = "Tocca un altro slot per spostare un oggetto qui."
+		_eat_btn.visible = false
 		_repair_btn.visible = false
 		return
 
@@ -612,6 +626,7 @@ func _refresh_info_strip() -> void:
 	_info_title_lbl.text = "%s · %s" % [item_name, _category_label(category)]
 
 	if category == "tool":
+		_eat_btn.visible = false
 		var max_dur: int = maxi(1, int(slot.get("max_durability", item_def.get("max_durability", 60))))
 		var cur_dur: int = clampi(int(slot.get("durability", max_dur)), 0, max_dur)
 		var repair_cost: int = int(item_def.get("repair_cost", 15))
@@ -624,10 +639,18 @@ func _refresh_info_strip() -> void:
 		return
 
 	_repair_btn.visible = false
+	var energy_restore: int = int(item_def.get("energy_restore", 0))
+	if energy_restore > 0:
+		_eat_btn.text = "Mangia (+%d En.)" % energy_restore
+		_eat_btn.visible = true
+	else:
+		_eat_btn.visible = false
+
 	if slot.has("days_left"):
 		var days_left: int = int(slot.get("days_left", 0))
 		var sell_price: int = int(item_def.get("sell_price", 0))
-		_info_detail_lbl.text = "Freschezza: %d giorni rimasti · Valore: %d €/pz" % [days_left, sell_price]
+		var extra: String = " · +%d En." % energy_restore if energy_restore > 0 else ""
+		_info_detail_lbl.text = "Freschezza: %dg · %d €/pz%s" % [days_left, sell_price, extra]
 		return
 
 	if item_def.has("description"):

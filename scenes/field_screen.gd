@@ -3,6 +3,8 @@ extends Control
 ## Main vertical field screen integrating GameState, 6-slot Hotbar, BackpackPanel, free farmer movement, and touch controls.
 
 const BackpackPanelScript := preload("res://ui/backpack_panel.gd")
+const EveningSummaryPanelScript := preload("res://ui/evening_summary_panel.gd")
+const Lighting25DScript := preload("res://core/lighting_25d.gd")
 const TILE_SIZE := 16.0
 const TAP_THRESHOLD_PX := 8.0
 
@@ -15,9 +17,15 @@ var _top_bar: TopBar
 var _field_area: Control
 var _field_container: Control
 var _field_renderer: FieldRenderer
-var _minimap: VerticalMinimap
+var _field_modulate: CanvasModulate
+var _field_sun_light: DirectionalLight2D
+var _farmer_lantern_light: PointLight2D
+var _gate_lantern_light: PointLight2D
+var _light_time: float = 0.0
 var _inspector: TileInspector
 var _backpack_panel: BackpackPanelScript
+var _summary_panel: EveningSummaryPanelScript
+var _tractor_modal: ColorRect
 var _tool_dock: ToolDock
 var _toast_panel: PanelContainer
 var _toast_label: Label
@@ -37,6 +45,8 @@ var _toast_timer: float = 0.0
 var _midnight_notified: bool = false
 var _inspector_paused: bool = false
 var _backpack_paused: bool = false
+var _summary_paused: bool = false
+var _tractor_paused: bool = false
 
 
 func _ready() -> void:
@@ -44,12 +54,19 @@ func _ready() -> void:
 	SceneManager.reset_modal_pauses()
 	_inspector_paused = false
 	_backpack_paused = false
+	_summary_paused = false
+	_tractor_paused = false
 
 	_bind_from_game_state()
 	_setup_audio()
 	_build_layout()
 	_sync_all_ui()
-	_show_toast("Benvenuto! Usa Vanga -> Rastrello -> Seme -> Acqua.")
+	if SceneManager.consume_tractor_arrival():
+		_apply_scroll(0.0)
+		_field_renderer.play_tractor_arrival()
+		_play_sfx("spade", 0.72)
+	else:
+		_show_toast("Benvenuto! Usa Vanga -> Rastrello -> Seme -> Acqua. Tocca il trattore per viaggiare!")
 
 
 func _exit_tree() -> void:
@@ -59,6 +76,12 @@ func _exit_tree() -> void:
 	if _backpack_paused:
 		SceneManager.pop_modal_pause()
 		_backpack_paused = false
+	if _summary_paused:
+		SceneManager.pop_modal_pause()
+		_summary_paused = false
+	if _tractor_paused:
+		SceneManager.pop_modal_pause()
+		_tractor_paused = false
 
 
 func _bind_from_game_state() -> void:
@@ -112,46 +135,75 @@ func _build_layout() -> void:
 
 	# 1. Top Bar
 	_top_bar = TopBar.new()
+	_top_bar.set_screen_mode("field")
+	_top_bar.map_pressed.connect(func() -> void:
+		_play_sfx("tap", 1.05)
+		SceneManager.go_to("map")
+	)
 	_top_bar.sleep_pressed.connect(_on_sleep_pressed)
 	_top_bar.season_cycle_pressed.connect(_on_season_cycle_pressed)
 	_top_bar.time_cycle_pressed.connect(_on_time_cycle_pressed)
 	root_vbox.add_child(_top_bar)
 
-	# 2. Middle Field + Minimap area
+	# 2. Middle full-width Field area (single-screen, no minimap or vertical scrolling)
 	_field_area = Control.new()
 	_field_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_field_area.clip_contents = true
 	root_vbox.add_child(_field_area)
 
-	var field_hbox := HBoxContainer.new()
-	field_hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	field_hbox.add_theme_constant_override("separation", 0)
-	_field_area.add_child(field_hbox)
-
 	_field_container = Control.new()
-	_field_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_field_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_field_container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_field_container.clip_contents = true
 	_field_container.mouse_filter = Control.MOUSE_FILTER_STOP
 	_field_container.gui_input.connect(_on_field_gui_input)
 	_field_container.resized.connect(_recompute_field_scale)
-	field_hbox.add_child(_field_container)
+	_field_area.add_child(_field_container)
+
+	var sv_container := SubViewportContainer.new()
+	sv_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sv_container.stretch = true
+	sv_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_field_container.add_child(sv_container)
+
+	var sv := SubViewport.new()
+	sv.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	sv_container.add_child(sv)
 
 	_field_renderer = FieldRenderer.new()
 	_field_renderer.simulation = simulation
 	_field_renderer.time_weather = time_weather
 	_field_renderer.farmer_action_impact.connect(_on_farmer_action_impact)
-	_field_container.add_child(_field_renderer)
+	_field_renderer.tractor_boarded.connect(_on_tractor_boarded)
+	sv.add_child(_field_renderer)
 
-	_minimap = VerticalMinimap.new()
-	_minimap.simulation = simulation
-	_minimap.scroll_requested.connect(_on_minimap_scroll_requested)
-	field_hbox.add_child(_minimap)
+	_field_modulate = CanvasModulate.new()
+	sv.add_child(_field_modulate)
+
+	_field_sun_light = DirectionalLight2D.new()
+	_field_sun_light.blend_mode = Light2D.BLEND_MODE_ADD
+	sv.add_child(_field_sun_light)
+
+	var radial_tex: Texture2D = Lighting25DScript.build_radial_light_texture(128)
+	_farmer_lantern_light = PointLight2D.new()
+	_farmer_lantern_light.texture = radial_tex
+	_farmer_lantern_light.texture_scale = 0.92
+	_farmer_lantern_light.color = Color(1.0, 0.80, 0.42, 1.0)
+	_farmer_lantern_light.height = 0.30
+	_farmer_lantern_light.blend_mode = Light2D.BLEND_MODE_ADD
+	_field_renderer.add_child(_farmer_lantern_light)
+
+	_gate_lantern_light = PointLight2D.new()
+	_gate_lantern_light.texture = radial_tex
+	_gate_lantern_light.texture_scale = 0.85
+	_gate_lantern_light.position = Vector2(104.0, -22.0)
+	_gate_lantern_light.color = Color(1.0, 0.78, 0.38, 1.0)
+	_gate_lantern_light.height = 0.30
+	_gate_lantern_light.blend_mode = Light2D.BLEND_MODE_ADD
+	_field_renderer.add_child(_gate_lantern_light)
 
 	# Tile Inspector anchored at bottom of field area
 	_inspector = TileInspector.new()
 	_inspector.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_inspector.offset_right = -28
 	_inspector.closed.connect(func() -> void:
 		_set_inspector_visible(false)
 		_field_renderer.selected_tile = Vector2i(-1, -1)
@@ -174,6 +226,7 @@ func _build_layout() -> void:
 		_play_sfx("tap", 1.08)
 		_tool_dock.refresh_hotbar(GameState.inventory, GameState.selected_hotbar_index)
 	)
+	_backpack_panel.eat_requested.connect(_on_backpack_eat_requested)
 	_backpack_panel.repair_requested.connect(_on_backpack_repair_requested)
 	_backpack_panel.sell_crops_requested.connect(_on_backpack_sell_crops_requested)
 	_backpack_panel.refill_seeds_requested.connect(_on_backpack_refill_seeds_requested)
@@ -187,7 +240,7 @@ func _build_layout() -> void:
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_toast_panel.offset_left = 14
-	_toast_panel.offset_right = -40
+	_toast_panel.offset_right = -14
 	_toast_panel.offset_top = 8
 	var t_sb := StyleBoxFlat.new()
 	t_sb.bg_color = Color(0.14, 0.10, 0.08, 0.92)
@@ -245,6 +298,21 @@ func _build_layout() -> void:
 	)
 	root_vbox.add_child(_tool_dock)
 
+	# Fullscreen Evening Summary overlay
+	_summary_panel = EveningSummaryPanelScript.new()
+	_summary_panel.confirmed.connect(func() -> void:
+		if _summary_paused:
+			SceneManager.pop_modal_pause()
+			_summary_paused = false
+		_play_sfx("tap", 1.05)
+		_sync_all_ui()
+	)
+	add_child(_summary_panel)
+
+	# Fullscreen Tractor Travel Destination Modal
+	_tractor_modal = _build_tractor_modal()
+	add_child(_tractor_modal)
+
 	call_deferred("_recompute_field_scale")
 
 
@@ -279,33 +347,18 @@ func _set_backpack_visible(show_panel: bool) -> void:
 func _recompute_field_scale() -> void:
 	if _field_container == null or simulation == null:
 		return
-	var vp_w: float = get_viewport_rect().size.x
-	var target_w: float = minf(_field_container.size.x, maxf(64.0, vp_w - 28.0))
-	var avail_w: float = maxf(64.0, target_w)
-	_field_scale = avail_w / (float(simulation.width) * TILE_SIZE)
+	var avail_w: float = maxf(64.0, _field_container.size.x)
+	var side_margin_tiles: float = 0.65
+	var world_w: float = (float(simulation.width) + side_margin_tiles * 2.0) * TILE_SIZE
+	# Frame the 10x14 plot with lush scenic Eastward meadow, flowerbeds & trees on both sides
+	_field_scale = avail_w / world_w
 	_field_renderer.scale = Vector2(_field_scale, _field_scale)
-	_apply_scroll(_scroll_y)
+	_scroll_y = 0.0
+	_field_renderer.position = Vector2(side_margin_tiles * TILE_SIZE * _field_scale, FieldRenderer.ROAD_HEIGHT * _field_scale)
 
 
-func _max_scroll_y() -> float:
-	if _field_container == null or simulation == null:
-		return 0.0
-	var total_h: float = float(simulation.height) * TILE_SIZE * _field_scale
-	return maxf(0.0, total_h - _field_container.size.y)
-
-
-func _apply_scroll(new_y: float) -> void:
-	var max_s: float = _max_scroll_y()
-	_scroll_y = clampf(new_y, 0.0, max_s)
-	_field_renderer.position = Vector2(0.0, -_scroll_y)
-	var total_h: float = maxf(1.0, float(simulation.height) * TILE_SIZE * _field_scale)
-	var visible_ratio: float = clampf(_field_container.size.y / total_h, 0.05, 1.0)
-	var scroll_ratio: float = 0.0 if max_s <= 0.0 else (_scroll_y / max_s)
-	_minimap.set_viewport_ratios(scroll_ratio, visible_ratio)
-
-
-func _on_minimap_scroll_requested(norm_y: float) -> void:
-	_apply_scroll(norm_y * _max_scroll_y())
+func _apply_scroll(_new_y: float) -> void:
+	_scroll_y = 0.0
 
 
 func _process(delta: float) -> void:
@@ -313,9 +366,24 @@ func _process(delta: float) -> void:
 	var hit_midnight: bool = time_weather.tick(delta, is_active)
 	if hit_midnight and not _midnight_notified:
 		_midnight_notified = true
-		_show_toast("Mezzanotte! Tocca 'Dormi +1g' per passare al mattino.")
+		_show_toast("Mezzanotte! Tocca 'Dormi' o sali sul trattore per tornare a Casa.")
 	_top_bar.update_state(time_weather, simulation, GameState.coins, GameState.energy, GameState.max_energy)
-	_field_renderer.modulate = time_weather.get_daylight_modulate()
+	_field_renderer.modulate = Color.WHITE
+	_light_time += delta
+	if _field_modulate != null and _field_sun_light != null and time_weather != null:
+		var out_l: Dictionary = Lighting25DScript.compute_outdoor_lighting(time_weather.minutes_of_day / 60.0)
+		_field_modulate.color = out_l["ambient"] as Color
+		_field_sun_light.color = out_l["sun_color"] as Color
+		_field_sun_light.energy = float(out_l["sun_energy"])
+		_field_sun_light.height = float(out_l["sun_height"])
+		_field_sun_light.rotation = deg_to_rad(float(out_l["sun_rot_deg"]))
+		if _farmer_lantern_light != null:
+			_farmer_lantern_light.position = _field_renderer.farmer_pos + Vector2(0.0, -10.0)
+			var base_e: float = float(out_l["lamp_energy"])
+			_farmer_lantern_light.energy = maxf(0.0, (base_e - 0.15) * 0.95 + sin(_light_time * 5.0) * 0.04)
+		if _gate_lantern_light != null:
+			var g_base: float = float(out_l["lamp_energy"])
+			_gate_lantern_light.energy = maxf(0.10, g_base * 0.95 + cos(_light_time * 4.3) * 0.05)
 
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
@@ -324,7 +392,7 @@ func _process(delta: float) -> void:
 
 
 func _screen_to_world(local_pos: Vector2) -> Vector2:
-	return (local_pos + Vector2(0.0, _scroll_y)) / maxf(0.1, _field_scale)
+	return (local_pos - _field_renderer.position) / maxf(0.1, _field_scale)
 
 
 func _screen_to_tile(local_pos: Vector2) -> Vector2i:
@@ -337,16 +405,9 @@ func _screen_to_tile(local_pos: Vector2) -> Vector2i:
 func _on_field_gui_input(event: InputEvent) -> void:
 	if _backpack_panel.visible:
 		return
-	# Mouse wheel scroll works in both Explore and Work modes
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_apply_scroll(_scroll_y - 36.0)
-			return
-		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_apply_scroll(_scroll_y + 36.0)
-			return
-		elif mb.button_index == MOUSE_BUTTON_LEFT:
+		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_handle_pointer_down(mb.position)
 			else:
@@ -366,7 +427,14 @@ func _on_field_gui_input(event: InputEvent) -> void:
 
 
 func _handle_pointer_down(pos: Vector2) -> void:
-	if _backpack_panel.visible:
+	if _backpack_panel.visible or _tractor_modal.visible:
+		return
+	if _field_renderer.is_boarding_or_in_tractor():
+		return
+	var world_pos: Vector2 = _screen_to_world(pos)
+	if _field_renderer.is_point_on_tractor(world_pos):
+		_pointer_down = false
+		_start_tractor_boarding()
 		return
 	_pointer_down = true
 	_pointer_start = pos
@@ -384,10 +452,7 @@ func _handle_pointer_move(pos: Vector2) -> void:
 	_pointer_last = pos
 	_pointer_drag_dist += delta.length()
 
-	if _tool_dock.current_mode == "explore":
-		if _pointer_drag_dist >= TAP_THRESHOLD_PX:
-			_apply_scroll(_scroll_y - delta.y)
-	else:
+	if _tool_dock.current_mode == "work":
 		var tile: Vector2i = _screen_to_tile(pos)
 		if tile != _last_worked_tile:
 			_apply_active_tool(tile, false)
@@ -416,6 +481,9 @@ func _stand_pos_beside_tile(tile: Vector2i) -> Vector2:
 
 
 func _handle_explore_tap(tile: Vector2i, world_pos: Vector2) -> void:
+	if _field_renderer.is_point_on_tractor(world_pos):
+		_start_tractor_boarding()
+		return
 	if not simulation.is_valid(tile.x, tile.y):
 		return
 	var cell: Dictionary = simulation.get_cell(tile.x, tile.y)
@@ -578,6 +646,8 @@ func _on_farmer_action_impact(req: Dictionary) -> void:
 				var cname: String = str(h_res.get("crop_name", crop_id))
 				var qty: int = int(h_res.get("yield", 1))
 				var added: int = GameState.inventory.add_item(crop_id, qty)
+				if added > 0:
+					GameState.record_harvest(crop_id, added)
 				GameState.sync_field_resources_to_state(simulation)
 				_field_renderer.spawn_harvest_pop(gx, gy, crop_id)
 				_field_renderer.spawn_action_particles(gx, gy, Color(0.98, 0.85, 0.30), 8)
@@ -687,6 +757,18 @@ func _on_farmer_action_impact(req: Dictionary) -> void:
 	_sync_all_ui()
 
 
+func _on_backpack_eat_requested(container: String, index: int) -> void:
+	var res: Dictionary = GameState.eat_item_from_slot(container, index)
+	if bool(res.get("ok", false)):
+		_play_sfx("harvest", 1.15)
+		_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
+		_sync_all_ui()
+		_show_toast("Mangiato %s (+%d Energia)!" % [str(res.get("name", "cibo")), int(res.get("energy_gained", 0))])
+	elif str(res.get("reason", "")) == "energy_full":
+		_play_sfx("tap", 0.85)
+		_show_toast("Energia gia al massimo!")
+
+
 func _on_backpack_repair_requested(container: String, index: int) -> void:
 	var slot: Dictionary = GameState.inventory.get_slot(container, index)
 	if slot.is_empty() or not slot.has("durability"):
@@ -702,6 +784,7 @@ func _on_backpack_repair_requested(container: String, index: int) -> void:
 	if bool(rep.get("ok", false)):
 		var actual_cost: int = int(rep.get("cost", cost))
 		GameState.coins -= actual_cost
+		GameState.record_coins_delta(-actual_cost)
 		GameState.sync_state_to_field(simulation)
 		SaveManager.save_game(GameState)
 		_play_sfx("rake", 1.15)
@@ -719,6 +802,7 @@ func _on_backpack_sell_crops_requested() -> void:
 		_show_toast("Nessun raccolto da vendere nello Zaino.")
 		return
 	GameState.coins += earned
+	GameState.record_coins_delta(earned)
 	GameState.sync_state_to_field(simulation)
 	SaveManager.save_game(GameState)
 	_play_sfx("harvest")
@@ -760,7 +844,6 @@ func _on_backpack_reset_requested() -> void:
 	_field_renderer.selected_tile = Vector2i(-1, -1)
 	_field_renderer.farmer_pos = Vector2(4.5 * TILE_SIZE, 2.5 * TILE_SIZE)
 	_field_renderer.farmer_target = _field_renderer.farmer_pos
-	_minimap.simulation = simulation
 	_recompute_field_scale()
 	_apply_scroll(0.0)
 	_set_backpack_visible(false)
@@ -773,32 +856,17 @@ func _on_backpack_reset_requested() -> void:
 func _on_sleep_pressed() -> void:
 	_midnight_notified = false
 	_field_renderer.clear_action_queue()
+	_set_inspector_visible(false)
+	_set_backpack_visible(false)
 	var summary: Dictionary = GameState.advance_day(true)
 	simulation = GameState.get_active_field()
-	_set_inspector_visible(false)
 	_field_renderer.selected_tile = Vector2i(-1, -1)
 	_play_sfx("tap", 0.9)
-	if _backpack_panel.visible:
-		_backpack_panel.refresh(GameState.inventory, GameState.crops_db)
 	_sync_all_ui()
-
-	var msg: String = "%s G.%d (%s %d°/%d°C)" % [
-		time_weather.get_season_short(),
-		time_weather.day_in_season,
-		time_weather.get_weather_icon_text(),
-		int(time_weather.temp_min),
-		int(time_weather.temp_max),
-	]
-	var ready_cnt: int = int(summary.get("crops_ready", 0))
-	var stressed_cnt: int = int(summary.get("crops_stressed", 0))
-	var expired_cnt: int = int(summary.get("expired_count", 0))
-	if ready_cnt > 0:
-		msg += " · %d pronte!" % ready_cnt
-	elif stressed_cnt > 0:
-		msg += " · %d in stress termico!" % stressed_cnt
-	if expired_cnt > 0:
-		msg += " · %d prodotti scaduti -> Scarti Vegetali" % expired_cnt
-	_show_toast(msg)
+	if not _summary_paused:
+		SceneManager.push_modal_pause()
+		_summary_paused = true
+	_summary_panel.show_summary(summary, GameState.items_db)
 
 
 func _on_time_cycle_pressed() -> void:
@@ -861,10 +929,166 @@ func _sync_all_ui() -> void:
 	_field_renderer.weather_type = time_weather.weather_type
 	_field_renderer.modulate = time_weather.get_daylight_modulate()
 	_field_renderer.queue_redraw()
-	_minimap.queue_redraw()
 
 
 func _show_toast(msg: String) -> void:
 	_toast_label.text = msg
 	_toast_panel.visible = true
 	_toast_timer = 3.2
+
+
+func _start_tractor_boarding() -> void:
+	_set_inspector_visible(false)
+	_set_backpack_visible(false)
+	_field_renderer.selected_tile = Vector2i(-1, -1)
+	_play_sfx("tap", 0.92)
+	_field_renderer.command_board_tractor()
+	_show_toast("Salgo sul trattore...")
+
+
+func _on_tractor_boarded() -> void:
+	_play_sfx("spade", 0.72)
+	if not _tractor_paused:
+		SceneManager.push_modal_pause()
+		_tractor_paused = true
+	_tractor_modal.visible = true
+
+
+func _close_tractor_modal_and_dismount() -> void:
+	_tractor_modal.visible = false
+	if _tractor_paused:
+		SceneManager.pop_modal_pause()
+		_tractor_paused = false
+	_field_renderer.dismount_tractor()
+	_play_sfx("tap", 0.95)
+
+
+func _build_tractor_modal() -> ColorRect:
+	var overlay := ColorRect.new()
+	overlay.visible = false
+	overlay.color = Color(0.05, 0.04, 0.03, 0.72)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.offset_left = 18
+	center.offset_right = -18
+	overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(310, 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.18, 0.13, 0.10, 0.98)
+	sb.border_width_top = 2
+	sb.border_width_bottom = 2
+	sb.border_width_left = 2
+	sb.border_width_right = 2
+	sb.border_color = Color(0.76, 0.56, 0.30, 1.0)
+	sb.corner_radius_top_left = 10
+	sb.corner_radius_top_right = 10
+	sb.corner_radius_bottom_left = 10
+	sb.corner_radius_bottom_right = 10
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 14
+	card.add_theme_stylebox_override("panel", sb)
+	center.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	card.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "Trattorino · Dove vuoi andare?"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.62))
+	vbox.add_child(title)
+
+	var zone_lbl := Label.new()
+	zone_lbl.text = "Zona Attuale: Tenuta di Casa (1/3 orti)"
+	zone_lbl.add_theme_font_size_override("font_size", 11)
+	zone_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68))
+	vbox.add_child(zone_lbl)
+
+	var plots_row := HBoxContainer.new()
+	plots_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(plots_row)
+
+	var p1 := _make_tractor_btn("Orto #1\n(Attuale)", Color(0.28, 0.54, 0.30))
+	p1.pressed.connect(_close_tractor_modal_and_dismount)
+	plots_row.add_child(p1)
+
+	var p2 := _make_tractor_btn("Orto #2\n(Bloccato)", Color(0.30, 0.26, 0.22))
+	p2.pressed.connect(func() -> void:
+		_show_toast("Orto #2: prima da sbloccare e poi acquistare!")
+	)
+	plots_row.add_child(p2)
+
+	var p3 := _make_tractor_btn("Orto #3\n(Bloccato)", Color(0.30, 0.26, 0.22))
+	p3.pressed.connect(func() -> void:
+		_show_toast("Orto #3: prima da sbloccare e poi acquistare!")
+	)
+	plots_row.add_child(p3)
+
+	var travel_lbl := Label.new()
+	travel_lbl.text = "Viaggia nella Valle"
+	travel_lbl.add_theme_font_size_override("font_size", 11)
+	travel_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68))
+	vbox.add_child(travel_lbl)
+
+	var map_btn := _make_tractor_btn("Apri Mappa Generale", Color(0.26, 0.52, 0.34))
+	map_btn.custom_minimum_size = Vector2(0, 40)
+	map_btn.pressed.connect(func() -> void:
+		_tractor_modal.visible = false
+		SceneManager.go_to("map")
+	)
+	vbox.add_child(map_btn)
+
+	var village_btn := _make_tractor_btn("Vai al Villaggio & Mercato", Color(0.72, 0.48, 0.18))
+	village_btn.custom_minimum_size = Vector2(0, 38)
+	village_btn.pressed.connect(func() -> void:
+		_tractor_modal.visible = false
+		SceneManager.go_to("village")
+	)
+	vbox.add_child(village_btn)
+
+	var house_btn := _make_tractor_btn("Torna a Casa (Letto & Barometro)", Color(0.56, 0.34, 0.22))
+	house_btn.custom_minimum_size = Vector2(0, 38)
+	house_btn.pressed.connect(func() -> void:
+		_tractor_modal.visible = false
+		SceneManager.go_to("house")
+	)
+	vbox.add_child(house_btn)
+
+	var exit_btn := _make_tractor_btn("Scendi dal Trattore", Color(0.34, 0.30, 0.26))
+	exit_btn.custom_minimum_size = Vector2(0, 34)
+	exit_btn.pressed.connect(_close_tractor_modal_and_dismount)
+	vbox.add_child(exit_btn)
+
+	return overlay
+
+
+func _make_tractor_btn(txt: String, bg: Color) -> Button:
+	var btn := Button.new()
+	btn.text = txt
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(0, 42)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_font_size_override("font_size", 11)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_width_bottom = 2
+	sb.border_color = bg.lightened(0.28)
+	sb.corner_radius_top_left = 6
+	sb.corner_radius_top_right = 6
+	sb.corner_radius_bottom_left = 6
+	sb.corner_radius_bottom_right = 6
+	btn.add_theme_stylebox_override("normal", sb)
+	var sb_h: StyleBoxFlat = sb.duplicate() as StyleBoxFlat
+	sb_h.bg_color = bg.lightened(0.14)
+	btn.add_theme_stylebox_override("hover", sb_h)
+	btn.add_theme_stylebox_override("pressed", sb_h)
+	return btn

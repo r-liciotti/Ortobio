@@ -95,6 +95,7 @@
       "stackable": true,
       "shelf_life_days": 7,
       "sell_price": 14,
+      "energy_restore": 10,
       "icon": "res://assets/ui/icon_ravanello.png"
     },
     {
@@ -104,6 +105,7 @@
       "stackable": true,
       "shelf_life_days": 6,
       "sell_price": 15,
+      "energy_restore": 15,
       "icon": "res://assets/ui/icon_pomodoro.png"
     },
     {
@@ -113,6 +115,7 @@
       "stackable": true,
       "shelf_life_days": 14,
       "sell_price": 45,
+      "energy_restore": 20,
       "icon": "res://assets/ui/icon_cavolo_verza.png"
     },
     {
@@ -122,6 +125,7 @@
       "stackable": true,
       "shelf_life_days": 6,
       "sell_price": 12,
+      "energy_restore": 12,
       "icon": "res://assets/ui/icon_piselli.png"
     },
     {

@@ -1,5 +1,7 @@
 extends Node
-## Autoload GameState: central persistent state for time/weather, fields, inventory, and progression.
+## Autoload GameState: central persistent state for time/weather, fields, inventory, market, and progression.
+
+const MarketManagerScript := preload("res://core/market_manager.gd")
 
 signal state_changed
 signal day_advanced(summary: Dictionary)
@@ -12,6 +14,7 @@ var time_weather: TimeWeatherManager
 var fields: Dictionary = {}
 var active_field_id: String = "field_1"
 var inventory: InventoryManager
+var market: MarketManagerScript
 
 var coins: int = 150
 var energy: int = 100
@@ -22,6 +25,13 @@ var farmer_xp: int = 0
 var farmer_level: int = 1
 var skill_points: int = 0
 var selected_hotbar_index: int = 0
+
+# Daily summary trackers (reset on advance_day)
+var day_harvested: Dictionary = {}
+var day_sold_coins: int = 0
+var day_spent_coins: int = 0
+var day_eaten_count: int = 0
+var last_day_summary: Dictionary = {}
 
 
 func _ready() -> void:
@@ -62,6 +72,11 @@ func new_game() -> void:
 	skill_points = 0
 	selected_hotbar_index = 0
 	active_field_id = "field_1"
+	day_harvested.clear()
+	day_sold_coins = 0
+	day_spent_coins = 0
+	day_eaten_count = 0
+	last_day_summary.clear()
 
 	time_weather = TimeWeatherManager.new(balance_config)
 	fields.clear()
@@ -71,6 +86,7 @@ func new_game() -> void:
 
 	inventory = InventoryManager.new(items_db)
 	inventory.setup_starter_inventory()
+	market = MarketManagerScript.new()
 	state_changed.emit()
 
 
@@ -107,12 +123,69 @@ func sync_state_to_field(field: GridSimulation) -> void:
 	field.coins = coins
 
 
+func record_harvest(crop_id: String, qty: int) -> void:
+	if crop_id.is_empty() or qty <= 0:
+		return
+	day_harvested[crop_id] = int(day_harvested.get(crop_id, 0)) + qty
+
+
+func record_coins_delta(delta: int) -> void:
+	if delta > 0:
+		day_sold_coins += delta
+	elif delta < 0:
+		day_spent_coins += -delta
+
+
+func eat_item_from_slot(container: String, index: int) -> Dictionary:
+	if inventory == null:
+		return {"ok": false, "reason": "no_inventory"}
+	if energy >= max_energy:
+		return {"ok": false, "reason": "energy_full"}
+	var res: Dictionary = inventory.eat_from_slot(container, index)
+	if not bool(res.get("ok", false)):
+		return res
+	var restore: int = int(res.get("energy_restore", 0))
+	var before: int = energy
+	energy = clampi(energy + restore, 0, max_energy)
+	var gained: int = energy - before
+	day_eaten_count += 1
+	var field: GridSimulation = get_active_field()
+	if field != null:
+		sync_state_to_field(field)
+	state_changed.emit()
+	res["energy_gained"] = gained
+	res["energy"] = energy
+	res["max_energy"] = max_energy
+	return res
+
+
 func advance_day(auto_save: bool = true) -> Dictionary:
 	_ensure_data_loaded()
 	if time_weather == null:
 		time_weather = TimeWeatherManager.new(balance_config)
 	if inventory == null:
 		inventory = InventoryManager.new(items_db)
+	if market == null:
+		market = MarketManagerScript.new()
+
+	var stall_res: Dictionary = market.simulate_end_of_day_sales(items_db, inventory)
+	var stall_earned: int = int(stall_res.get("stall_earned", 0))
+	var stall_sold: int = int(stall_res.get("stall_sold", 0))
+	if stall_earned > 0:
+		coins += stall_earned
+		record_coins_delta(stall_earned)
+
+	var prev_date: Dictionary = {
+		"year": time_weather.year,
+		"season": time_weather.get_season_id(),
+		"season_label": time_weather.get_season_label(),
+		"season_short": time_weather.get_season_short(),
+		"day": time_weather.day_in_season,
+	}
+	var harvested_snapshot: Dictionary = day_harvested.duplicate(true)
+	var sold_snapshot: int = day_sold_coins
+	var spent_snapshot: int = day_spent_coins
+	var eaten_snapshot: int = day_eaten_count
 
 	var weather: Dictionary = time_weather.advance_day()
 	energy = max_energy
@@ -137,22 +210,39 @@ func advance_day(auto_save: bool = true) -> Dictionary:
 
 	var freshness: Dictionary = inventory.tick_freshness()
 
+	day_harvested.clear()
+	day_sold_coins = 0
+	day_spent_coins = 0
+	day_eaten_count = 0
+
 	var summary: Dictionary = {
+		"previous_date": prev_date,
 		"weather": weather,
+		"tomorrow_weather": time_weather.get_tomorrow_weather_snapshot(),
+		"harvested": harvested_snapshot,
+		"sold_coins": sold_snapshot,
+		"stall_earned": stall_earned,
+		"stall_sold": stall_sold,
+		"spent_coins": spent_snapshot,
+		"net_coins": sold_snapshot - spent_snapshot,
+		"coins_total": coins,
+		"eaten_count": eaten_snapshot,
 		"crops_grown": total_grown,
 		"crops_ready": total_ready,
 		"crops_stressed": total_stressed,
 		"crops_withered": total_withered,
-		"expired_count": int(freshness.get("expired_count", 0)),
+		"expired_count": int(freshness.get("expired_count", 0)) + int(stall_res.get("crate_expired", 0)),
 		"expired_items": freshness.get("expired_items", []),
 		"field_summaries": field_summaries,
+		"saved": false,
 	}
 
 	if auto_save:
 		var save_mgr: Node = _get_save_manager()
 		if save_mgr != null:
-			save_mgr.call("save_game", self)
+			summary["saved"] = bool(save_mgr.call("save_game", self))
 
+	last_day_summary = summary.duplicate(true)
 	day_advanced.emit(summary)
 	state_changed.emit()
 	return summary
@@ -176,8 +266,13 @@ func to_dict() -> Dictionary:
 		"farmer_level": farmer_level,
 		"skill_points": skill_points,
 		"selected_hotbar_index": selected_hotbar_index,
+		"day_harvested": day_harvested.duplicate(true),
+		"day_sold_coins": day_sold_coins,
+		"day_spent_coins": day_spent_coins,
+		"day_eaten_count": day_eaten_count,
 		"time_weather": time_weather.to_dict() if time_weather != null else {},
 		"inventory": inventory.to_dict() if inventory != null else {},
+		"market": market.to_dict() if market != null else {},
 		"fields": fields_data,
 	}
 
@@ -198,6 +293,15 @@ func from_dict(data: Dictionary) -> void:
 	skill_points = maxi(0, int(data.get("skill_points", 0)))
 	selected_hotbar_index = clampi(int(data.get("selected_hotbar_index", 0)), 0, InventoryManager.HOTBAR_SIZE - 1)
 	active_field_id = str(data.get("active_field_id", "field_1"))
+	day_harvested.clear()
+	var raw_dh: Variant = data.get("day_harvested", {})
+	if raw_dh is Dictionary:
+		for k: Variant in (raw_dh as Dictionary).keys():
+			day_harvested[str(k)] = maxi(0, int((raw_dh as Dictionary)[k]))
+	day_sold_coins = maxi(0, int(data.get("day_sold_coins", 0)))
+	day_spent_coins = maxi(0, int(data.get("day_spent_coins", 0)))
+	day_eaten_count = maxi(0, int(data.get("day_eaten_count", 0)))
+	last_day_summary.clear()
 
 	time_weather = TimeWeatherManager.new(balance_config)
 	var raw_tw: Variant = data.get("time_weather", {})
@@ -216,6 +320,11 @@ func from_dict(data: Dictionary) -> void:
 			inventory.setup_starter_inventory()
 	else:
 		inventory.setup_starter_inventory()
+
+	market = MarketManagerScript.new()
+	var raw_mkt: Variant = data.get("market", {})
+	if raw_mkt is Dictionary and not (raw_mkt as Dictionary).is_empty():
+		market.from_dict(raw_mkt as Dictionary)
 
 	fields.clear()
 	var raw_fields: Variant = data.get("fields", {})

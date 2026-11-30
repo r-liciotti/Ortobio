@@ -5,6 +5,9 @@ extends PanelContainer
 signal sleep_pressed
 signal season_cycle_pressed
 signal time_cycle_pressed
+signal map_pressed
+signal field_pressed
+signal house_pressed
 
 var _season_label: Label
 var _weather_label: Label
@@ -13,6 +16,11 @@ var _coins_label: Label
 var _field_label: Label
 var _energy_bar: ProgressBar
 var _energy_label: Label
+var _map_btn: Button
+var _field_btn: Button
+var _house_btn: Button
+var _season_btn: Button
+var _sleep_btn: Button
 
 
 func _init() -> void:
@@ -104,15 +112,40 @@ func _build_ui() -> void:
 	_energy_label.add_theme_color_override("font_color", Color(0.75, 0.94, 0.65))
 	energy_box.add_child(_energy_label)
 
-	var season_btn := _make_compact_button("Stagione >", Color(0.38, 0.28, 0.20))
-	season_btn.tooltip_text = "Cambia stagione per testare colture fuori stagione"
-	season_btn.pressed.connect(func(): season_cycle_pressed.emit())
-	row2.add_child(season_btn)
+	_map_btn = _make_compact_button("Mappa", Color(0.46, 0.36, 0.20))
+	_map_btn.tooltip_text = "Apri la Mappa Generale (Casa, Campo, Villaggio)"
+	_map_btn.pressed.connect(func() -> void: map_pressed.emit())
+	row2.add_child(_map_btn)
 
-	var sleep_btn := _make_compact_button("Dormi +1g", Color(0.24, 0.38, 0.56))
-	sleep_btn.tooltip_text = "Passa al giorno successivo"
-	sleep_btn.pressed.connect(func(): sleep_pressed.emit())
-	row2.add_child(sleep_btn)
+	_field_btn = _make_compact_button("Campo", Color(0.26, 0.50, 0.28))
+	_field_btn.tooltip_text = "Vai al Campo #1"
+	_field_btn.pressed.connect(func() -> void: field_pressed.emit())
+	_field_btn.visible = false
+	row2.add_child(_field_btn)
+
+	_house_btn = _make_compact_button("Casa", Color(0.54, 0.34, 0.22))
+	_house_btn.tooltip_text = "Entra in Casa (Letto & Barometro)"
+	_house_btn.pressed.connect(func() -> void: house_pressed.emit())
+	_house_btn.visible = false
+	row2.add_child(_house_btn)
+
+	_season_btn = _make_compact_button("Stag. >", Color(0.38, 0.28, 0.20))
+	_season_btn.tooltip_text = "Cambia stagione per testare colture fuori stagione"
+	_season_btn.pressed.connect(func() -> void: season_cycle_pressed.emit())
+	row2.add_child(_season_btn)
+
+	_sleep_btn = _make_compact_button("Dormi", Color(0.24, 0.38, 0.56))
+	_sleep_btn.tooltip_text = "Passa al giorno successivo e apri il Riepilogo"
+	_sleep_btn.pressed.connect(func() -> void: sleep_pressed.emit())
+	row2.add_child(_sleep_btn)
+
+
+func set_screen_mode(mode: String) -> void:
+	_map_btn.visible = (mode == "house")
+	_field_btn.visible = (mode == "map" or mode == "house")
+	_house_btn.visible = (mode == "map")
+	_season_btn.visible = (mode == "field")
+	_sleep_btn.visible = (mode == "field")
 
 
 func _make_pill_label(txt: String, col: Color) -> Label:
@@ -146,7 +179,7 @@ func _make_compact_button(txt: String, bg: Color) -> Button:
 	return btn
 
 
-func update_state(tw: TimeWeatherManager, sim: GridSimulation, coins_val: int = -1, energy_val: int = -1, max_energy_val: int = -1) -> void:
+func update_state(tw: TimeWeatherManager, sim: GridSimulation, coins_val: int = -1, energy_val: int = -1, max_energy_val: int = -1, location_override: String = "") -> void:
 	if tw != null:
 		_season_label.text = "%s G.%d" % [tw.get_season_short(), tw.day_in_season]
 		var t_cur: int = int(tw.get_current_temperature())
@@ -160,7 +193,9 @@ func update_state(tw: TimeWeatherManager, sim: GridSimulation, coins_val: int = 
 	var resolved_max_energy: int = max_energy_val if max_energy_val > 0 else (sim.max_energy if sim != null else 100)
 
 	_coins_label.text = "%d €" % resolved_coins
-	if sim != null:
+	if not location_override.is_empty():
+		_field_label.text = location_override
+	elif sim != null:
 		_field_label.text = "Campo %dx%d" % [sim.width, sim.height]
 	_energy_bar.max_value = resolved_max_energy
 	_energy_bar.value = resolved_energy

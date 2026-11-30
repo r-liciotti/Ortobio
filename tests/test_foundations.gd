@@ -7,6 +7,7 @@ extends SceneTree
 const SaveManagerScript := preload("res://core/save_manager.gd")
 const GameStateScript := preload("res://core/game_state.gd")
 const SceneManagerScript := preload("res://core/scene_manager.gd")
+const MarketManagerScript := preload("res://core/market_manager.gd")
 
 const TEST_SAVE_PATH := "/tmp/ortobio_test_save.json"
 
@@ -46,6 +47,7 @@ func _run_all() -> void:
 	)
 
 	_test_inventory_manager(items)
+	_test_market_manager(items, crops)
 	_test_time_weather_forecast_and_serialization(cfg)
 	_test_time_weather_atmosphere(cfg)
 	_test_game_state_and_save_round_trip(cfg, crops, items)
@@ -65,16 +67,16 @@ func _test_inventory_manager(items: Dictionary) -> void:
 	_assert(int(inv.get_slot("hotbar", 3).get("qty", 0)) == 10, "Hotbar 3 has 10 seed_ravanello")
 	_assert(str(inv.get_slot("hotbar", 4).get("item_id", "")) == "seed_pomodoro", "Hotbar 4 is seed_pomodoro")
 	_assert(str(inv.get_slot("hotbar", 5).get("item_id", "")) == "seed_cavolo_verza", "Hotbar 5 is seed_cavolo_verza")
-	_assert(str(inv.get_slot("backpack", 0).get("item_id", "")) == "probe", "Backpack 0 is probe")
-	_assert(str(inv.get_slot("backpack", 1).get("item_id", "")) == "compost", "Backpack 1 is compost")
-	_assert(int(inv.get_slot("backpack", 1).get("qty", 0)) == 15, "Backpack 1 has 15 compost")
-	_assert(str(inv.get_slot("backpack", 2).get("item_id", "")) == "seed_piselli", "Backpack 2 is seed_piselli")
-	_assert(str(inv.get_slot("backpack", 3).get("item_id", "")) == "seed_trifoglio", "Backpack 3 is seed_trifoglio")
-	_assert(inv.get_slot("backpack", 4).is_empty(), "Backpack 4 starts empty")
+	_assert(str(inv.get_slot("backpack", 0).get("item_id", "")) == "compost", "Backpack 0 is compost (probe purchased later)")
+	_assert(int(inv.get_slot("backpack", 0).get("qty", 0)) == 15, "Backpack 0 has 15 compost")
+	_assert(str(inv.get_slot("backpack", 1).get("item_id", "")) == "seed_piselli", "Backpack 1 is seed_piselli")
+	_assert(str(inv.get_slot("backpack", 2).get("item_id", "")) == "seed_trifoglio", "Backpack 2 is seed_trifoglio")
+	_assert(inv.get_slot("backpack", 3).is_empty(), "Backpack 3 starts empty")
+	_assert(inv.get_total_item_count("probe") == 0, "Soil probe is not in starter inventory")
 
 	# Swap slots between hotbar and backpack
 	_assert(inv.swap_slots("hotbar", 0, "backpack", 0), "swap_slots succeeds")
-	_assert(str(inv.get_slot("hotbar", 0).get("item_id", "")) == "probe", "Probe moved to hotbar 0")
+	_assert(str(inv.get_slot("hotbar", 0).get("item_id", "")) == "compost", "Compost moved to hotbar 0")
 	_assert(str(inv.get_slot("backpack", 0).get("item_id", "")) == "spade", "Spade moved to backpack 0")
 	_assert(inv.swap_slots("hotbar", 0, "backpack", 0), "swap_slots back succeeds")
 	_assert(not inv.swap_slots("hotbar", 99, "backpack", 0), "Invalid slot swap fails gracefully")
@@ -104,26 +106,33 @@ func _test_inventory_manager(items: Dictionary) -> void:
 
 	# Perishable crops: adding prefers backpack, merges same days_left, separates different days_left
 	_assert(inv.add_item("ravanello", 3) == 3, "Added 3 fresh ravanello")
-	_assert(str(inv.get_slot("backpack", 4).get("item_id", "")) == "ravanello", "Crop placed into first empty backpack slot (4)")
-	_assert(int(inv.get_slot("backpack", 4).get("days_left", 0)) == 7, "Ravanello shelf life defaults to 7 days")
+	_assert(str(inv.get_slot("backpack", 3).get("item_id", "")) == "ravanello", "Crop placed into first empty backpack slot (3)")
+	_assert(int(inv.get_slot("backpack", 3).get("days_left", 0)) == 7, "Ravanello shelf life defaults to 7 days")
 	_assert(inv.add_item("ravanello", 2) == 2, "Added 2 more fresh ravanello (merges)")
-	_assert(int(inv.get_slot("backpack", 4).get("qty", 0)) == 5, "Fresh ravanello merged to qty 5")
+	_assert(int(inv.get_slot("backpack", 3).get("qty", 0)) == 5, "Fresh ravanello merged to qty 5")
 	_assert(inv.add_item("ravanello", 1, 3) == 1, "Added 1 ravanello with different days_left (3)")
-	_assert(str(inv.get_slot("backpack", 5).get("item_id", "")) == "ravanello" and int(inv.get_slot("backpack", 5).get("days_left", 0)) == 3, "Different days_left placed in separate slot (5)")
+	_assert(str(inv.get_slot("backpack", 4).get("item_id", "")) == "ravanello" and int(inv.get_slot("backpack", 4).get("days_left", 0)) == 3, "Different days_left placed in separate slot (4)")
 	_assert(inv.add_item("pomodoro", 2, 1) == 2, "Added 2 pomodoro with 1 day left")
-	_assert(str(inv.get_slot("backpack", 6).get("item_id", "")) == "pomodoro", "Pomodoro placed in backpack 6")
+	_assert(str(inv.get_slot("backpack", 5).get("item_id", "")) == "pomodoro", "Pomodoro placed in backpack 5")
+
+	# Eating edible crop from slot
+	var eat_ok: Dictionary = inv.eat_from_slot("backpack", 3)
+	_assert(bool(eat_ok.get("ok", false)) and int(eat_ok.get("energy_restore", 0)) == 10, "Eating ravanello restores 10 energy")
+	_assert(int(inv.get_slot("backpack", 3).get("qty", 0)) == 4, "Eating ravanello decrements stack 5 -> 4")
+	_assert(not bool(inv.eat_from_slot("hotbar", 0).get("ok", true)), "Eating non-edible tool fails")
+	_assert(inv.add_item("ravanello", 1) == 1, "Restore ravanello stack back to 5 for later checks")
 
 	# Non-stackable tool placement
 	_assert(inv.add_item("spade", 1) == 1, "Added extra spade (non-stackable)")
-	_assert(str(inv.get_slot("backpack", 7).get("item_id", "")) == "spade", "Extra spade placed in first empty slot (backpack 7)")
+	_assert(str(inv.get_slot("backpack", 6).get("item_id", "")) == "spade", "Extra spade placed in first empty slot (backpack 6)")
 
 	# Tick freshness: pomodoro expires into scarti_vegetali, ravanello drops days_left
 	var tick1: Dictionary = inv.tick_freshness()
 	_assert(int(tick1.get("expired_count", 0)) == 2, "2 pomodoro expired on tick_freshness")
 	_assert(inv.get_total_item_count("pomodoro") == 0, "Expired pomodoro removed from inventory")
-	_assert(str(inv.get_slot("backpack", 6).get("item_id", "")) == "scarti_vegetali", "Freed slot reused by scarti_vegetali")
-	_assert(int(inv.get_slot("backpack", 4).get("days_left", 0)) == 6, "Ravanello days_left decremented 7 -> 6")
-	_assert(int(inv.get_slot("backpack", 5).get("days_left", 0)) == 2, "Ravanello (3d) days_left decremented 3 -> 2")
+	_assert(str(inv.get_slot("backpack", 5).get("item_id", "")) == "scarti_vegetali", "Freed slot reused by scarti_vegetali")
+	_assert(int(inv.get_slot("backpack", 3).get("days_left", 0)) == 6, "Ravanello days_left decremented 7 -> 6")
+	_assert(int(inv.get_slot("backpack", 4).get("days_left", 0)) == 2, "Ravanello (3d) days_left decremented 3 -> 2")
 	_assert(inv.get_total_item_count("scarti_vegetali") == 2, "Expired pomodoro converted to 2 scarti_vegetali")
 
 	# Sell all crops sells both ravanello stacks (5 * 14 + 1 * 14 = 84) and leaves scarti_vegetali & seeds untouched
@@ -133,6 +142,45 @@ func _test_inventory_manager(items: Dictionary) -> void:
 	_assert(inv.get_total_item_count("ravanello") == 0, "Ravanello removed after selling")
 	_assert(inv.get_total_item_count("scarti_vegetali") == 2, "scarti_vegetali (material) kept after sell_all_crops")
 	_assert(inv.get_total_item_count("seed_ravanello") == 6, "Seeds kept after sell_all_crops")
+
+
+func _test_market_manager(items: Dictionary, crops: Dictionary) -> void:
+	var mkt := MarketManagerScript.new(777)
+	var inv := InventoryManager.new(items)
+	inv.setup_starter_inventory()
+	inv.add_item("ravanello", 10)
+
+	_assert(mkt.get_max_crates() == 3 and mkt.get_crate_capacity() == 6, "Market starts at Lv.1 (3 crates, cap 6)")
+	_assert(not mkt.demand_by_crop.is_empty(), "Daily demand tiers initialized")
+
+	# Stock crate 0 from backpack slot 3 (ravanello x10 -> moves 6 due to Lv.1 cap)
+	var st_res: Dictionary = mkt.stock_crate_from_slot(0, inv, "backpack", 3)
+	_assert(bool(st_res.get("ok", false)) and int(st_res.get("moved", 0)) == 6, "Stock crate respects Lv.1 capacity (6)")
+	_assert(mkt.get_total_stocked_items() == 6, "Total stocked items is 6")
+
+	# Upgrade stall & crates
+	var up_s: Dictionary = mkt.upgrade_stall(200)
+	_assert(bool(up_s.get("ok", false)) and mkt.get_max_crates() == 5, "Upgrade stall to Lv.2 unlocks 5 crates")
+	var up_c: Dictionary = mkt.upgrade_crates(200)
+	_assert(bool(up_c.get("ok", false)) and mkt.get_crate_capacity() == 10, "Upgrade crates to Lv.2 unlocks cap 10")
+
+	# Live NPC purchase + end-of-day sales simulation
+	var live_s: Dictionary = mkt.buy_one_live_from_stall(items)
+	_assert(bool(live_s.get("ok", false)) and int(live_s.get("earned", 0)) > 0, "Live NPC buyer purchases from stocked crate")
+	var eod: Dictionary = mkt.simulate_end_of_day_sales(items, inv)
+	_assert(int(eod.get("stall_sold", 0)) >= 0 and int(eod.get("stall_earned", 0)) >= 0, "End-of-day stall simulation runs cleanly")
+
+	# Serialization round-trip
+	var d: Dictionary = mkt.to_dict()
+	var mkt2 := MarketManagerScript.new(999)
+	mkt2.from_dict(d)
+	_assert(mkt2.stall_level == 2 and mkt2.crate_level == 2 and mkt2.crates.size() == 5, "MarketManager round-trip preserves levels & crates")
+
+	# Anti-soft-lock detection
+	var empty_inv := InventoryManager.new(items)
+	_assert(mkt.is_soft_locked(0, empty_inv, null), "Detects soft-lock when 0 coins, 0 seeds, 0 crops, 0 stocked")
+	_assert(not mkt.is_soft_locked(50, empty_inv, null), "Not soft-locked when player has coins")
+	_assert(mkt.get_seed_shop_catalog(crops).size() >= 6, "Seed shop catalog includes all 5 seeds + compost")
 
 
 func _test_time_weather_forecast_and_serialization(cfg: Dictionary) -> void:
@@ -256,9 +304,17 @@ func _test_game_state_and_save_round_trip(cfg: Dictionary, crops: Dictionary, it
 	gs.sync_field_resources_to_state(field)
 
 	gs.inventory.damage_tool_in_slot("hotbar", 0, 17)
-	gs.inventory.damage_tool_in_slot("backpack", 0, 5)
 	gs.inventory.add_item("ravanello", 4, 5)
 	gs.inventory.consume_from_slot("hotbar", 3, 3)
+	gs.record_harvest("ravanello", 4)
+	gs.record_coins_delta(56)
+	gs.record_coins_delta(-15)
+
+	# Test eat_item_from_slot restores energy after watering spent 2 energy
+	var eat_gs: Dictionary = gs.eat_item_from_slot("backpack", 3)
+	_assert(bool(eat_gs.get("ok", false)) and int(eat_gs.get("energy_gained", 0)) == 2, "GameState.eat_item_from_slot restores clamped energy")
+	_assert(gs.energy == gs.max_energy, "Energy restored to max_energy after eating")
+	gs.inventory.add_item("ravanello", 1, 5)
 
 	var expected_day: int = gs.time_weather.day_in_season
 	var expected_season: int = gs.time_weather.season_index
@@ -266,7 +322,6 @@ func _test_game_state_and_save_round_trip(cfg: Dictionary, crops: Dictionary, it
 	var expected_coins: int = gs.coins
 	var expected_energy: int = gs.energy
 	var expected_spade_dur: int = int(gs.inventory.get_slot("hotbar", 0).get("durability", -1))
-	var expected_probe_dur: int = int(gs.inventory.get_slot("backpack", 0).get("durability", -1))
 	var expected_cell: Dictionary = field.get_cell(2, 3).duplicate(true)
 
 	_assert(sm.save_game(gs, TEST_SAVE_PATH), "SaveManager saves GameState to temp path")
@@ -293,12 +348,12 @@ func _test_game_state_and_save_round_trip(cfg: Dictionary, crops: Dictionary, it
 	_assert(gs_loaded.selected_hotbar_index == 2, "Loaded selected_hotbar_index matches")
 	_assert(gs_loaded.village_level == 2 and gs_loaded.farmer_xp == 85 and gs_loaded.farmer_level == 3 and gs_loaded.skill_points == 1, "Loaded progression matches")
 
-	# Verify hotbar & backpack & tool durability
+	# Verify hotbar & backpack & tool durability & daily trackers
 	_assert(int(gs_loaded.inventory.get_slot("hotbar", 0).get("durability", -1)) == expected_spade_dur, "Loaded spade durability matches")
-	_assert(int(gs_loaded.inventory.get_slot("backpack", 0).get("durability", -1)) == expected_probe_dur, "Loaded probe durability matches")
 	_assert(gs_loaded.inventory.get_total_item_count("seed_ravanello") == 7, "Loaded seed_ravanello count matches")
 	_assert(gs_loaded.inventory.get_total_item_count("ravanello") == 4, "Loaded ravanello count matches")
-	_assert(int(gs_loaded.inventory.get_slot("backpack", 4).get("days_left", -1)) == 5, "Loaded ravanello days_left matches")
+	_assert(int(gs_loaded.inventory.get_slot("backpack", 3).get("days_left", -1)) == 5, "Loaded ravanello days_left matches")
+	_assert(int(gs_loaded.day_harvested.get("ravanello", 0)) == 4 and gs_loaded.day_sold_coins == 56 and gs_loaded.day_spent_coins == 15, "Loaded daily summary trackers match")
 
 	# Verify tile N-P-K, analyzed, fertilized, and crop
 	var loaded_field: GridSimulation = gs_loaded.get_active_field()
@@ -320,6 +375,12 @@ func _test_game_state_and_save_round_trip(cfg: Dictionary, crops: Dictionary, it
 	_assert(str(loaded_crop.get("crop_id", "")) == "pomodoro", "Loaded crop_id matches")
 	_assert(int(loaded_crop.get("days_alive", -1)) == int(expected_crop.get("days_alive", -2)), "Loaded crop days_alive matches")
 	_assert(is_equal_approx(float(loaded_crop.get("growth_days_acc", -1.0)), float(expected_crop.get("growth_days_acc", -2.0))), "Loaded crop growth_days_acc matches")
+
+	# Verify advance_day returns daily summary and resets daily counters
+	var adv_sum: Dictionary = gs_loaded.advance_day(false)
+	_assert(int(adv_sum.get("sold_coins", 0)) == 56 and int(adv_sum.get("spent_coins", 0)) == 15 and int(adv_sum.get("net_coins", 0)) == 41, "advance_day summary includes coin totals")
+	_assert(int((adv_sum.get("harvested", {}) as Dictionary).get("ravanello", 0)) == 4, "advance_day summary includes harvested crops")
+	_assert(gs_loaded.day_harvested.is_empty() and gs_loaded.day_sold_coins == 0 and gs_loaded.day_spent_coins == 0, "advance_day resets daily counters")
 
 	# Bad schema / missing file checks
 	_assert(not sm.load_game(gs_loaded, "/tmp/ortobio_nonexistent_save.json"), "Missing save file returns false")
@@ -348,10 +409,18 @@ func _test_scene_manager() -> void:
 	scm.pop_modal_pause()
 	_assert(scm.modal_pause_count == 0 and scm.is_clock_running(), "Extra pop clamps modal_pause_count at 0")
 
+	scm.current_screen = "map"
+	_assert(not scm.is_clock_running(), "Clock pauses on map screen")
+	scm.current_screen = "house"
+	_assert(not scm.is_clock_running(), "Clock pauses on house screen")
 	scm.current_screen = "market"
 	_assert(not scm.is_clock_running(), "Clock pauses on non-field screen")
 	scm.current_screen = "farm"
 	_assert(scm.is_clock_running(), "Clock runs on farm screen alias")
+	_assert(scm.SCENES.has("field") and scm.SCENES.has("map") and scm.SCENES.has("house") and scm.SCENES.has("village"), "SceneManager registers field, map, house, and village")
+	for key: Variant in scm.SCENES.keys():
+		var path: String = str(scm.SCENES[key])
+		_assert(ResourceLoader.exists(path), "Scene '%s' exists" % path)
 
 	scm.push_modal_pause()
 	scm.reset_modal_pauses()

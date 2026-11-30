@@ -33,10 +33,10 @@ func setup_starter_inventory() -> void:
 	hotbar[4] = _create_stack_slot("seed_pomodoro", 10)
 	hotbar[5] = _create_stack_slot("seed_cavolo_verza", 10)
 
-	backpack[0] = create_tool_slot("probe")
-	backpack[1] = _create_stack_slot("compost", 15)
-	backpack[2] = _create_stack_slot("seed_piselli", 10)
-	backpack[3] = _create_stack_slot("seed_trifoglio", 10)
+	# Soil probe is purchased later at the Agronomist shop (Village Lv. 2)
+	backpack[0] = _create_stack_slot("compost", 15)
+	backpack[1] = _create_stack_slot("seed_piselli", 10)
+	backpack[2] = _create_stack_slot("seed_trifoglio", 10)
 
 
 func create_tool_slot(item_id: String, tier: String = "old") -> Dictionary:
@@ -178,6 +178,27 @@ func consume_from_slot(container: String, index: int, qty: int = 1) -> bool:
 	else:
 		slot["qty"] = remaining
 	return true
+
+
+func eat_from_slot(container: String, index: int) -> Dictionary:
+	if not _is_valid_slot(container, index):
+		return {"ok": false, "reason": "invalid_slot"}
+	var slot: Dictionary = get_slot(container, index)
+	if slot.is_empty():
+		return {"ok": false, "reason": "empty_slot"}
+	var item_id: String = str(slot.get("item_id", ""))
+	var item_def: Dictionary = items_db.get(item_id, {})
+	var restore: int = int(item_def.get("energy_restore", 0))
+	if restore <= 0:
+		return {"ok": false, "reason": "not_edible"}
+	if not consume_from_slot(container, index, 1):
+		return {"ok": false, "reason": "consume_failed"}
+	return {
+		"ok": true,
+		"item_id": item_id,
+		"name": str(item_def.get("name", item_id)),
+		"energy_restore": restore,
+	}
 
 
 func damage_tool_in_slot(container: String, index: int, amount: int = 1) -> Dictionary:

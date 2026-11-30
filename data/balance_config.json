@@ -2,7 +2,7 @@
   "version": "0.1.0",
   "grid": {
     "width": 10,
-    "height": 30,
+    "height": 14,
     "tile_size": 16
   },
   "calendar": {

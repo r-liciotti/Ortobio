@@ -33,7 +33,7 @@ func _run_all() -> void:
 
 	# 1. Soil workflow, initial N-P-K & energy cost
 	var sim := GridSimulation.new(cfg, crops)
-	_assert(sim.width == 10 and sim.height == 30, "grid is 10x30")
+	_assert(sim.width == 10 and sim.height == 14, "grid is 10x14")
 	var c0 := sim.get_cell(0, 0)
 	_assert(
 		is_equal_approx(float(c0["n"]), 80.0)

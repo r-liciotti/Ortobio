@@ -4,8 +4,14 @@ extends Node2D
 ## and a detailed 24x28 Stardew-style farmer with arrival-triggered per-tool animations.
 
 signal farmer_action_impact(req: Dictionary)
+signal tractor_boarded
 
+const Lighting25DScript := preload("res://core/lighting_25d.gd")
 const TILE_SIZE := 16.0
+const ROAD_HEIGHT := 34.0
+const TRACTOR_POS := Vector2(80.0, -15.0)
+const TRACTOR_HIT_RECT := Rect2(56.0, -33.0, 48.0, 30.0)
+const BOARDING_DURATION := 1.25
 const CROP_H := 20.0
 const CROP_Y_OFFSET := -4.0
 const FARMER_W := 24.0
@@ -35,6 +41,11 @@ enum FarmerState {
 	IDLE,
 	WALKING,
 	ACTING,
+	WALKING_TO_TRACTOR,
+	BOARDING_TRACTOR,
+	IN_TRACTOR,
+	TRACTOR_ARRIVING,
+	DISMOUNTING_TRACTOR,
 }
 
 var simulation: GridSimulation
@@ -44,6 +55,7 @@ var soil_tex: Texture2D
 var crops_tex: Texture2D
 var farmer_tex: Texture2D
 var cloud_tex: Texture2D
+var village_deco_tex: Texture2D
 var selected_tile: Vector2i = Vector2i(-1, -1)
 var weather_type: String = "sole"
 var show_npk_overlay: bool = false
@@ -57,6 +69,14 @@ var _active_req: Dictionary = {}
 var _action_elapsed: float = 0.0
 var _action_impact_fired: bool = false
 var _action_queue: Array[Dictionary] = []
+var _boarding_elapsed: float = 0.0
+var _boarding_start_pos: Vector2 = Vector2.ZERO
+var _tractor_x: float = TRACTOR_POS.x
+var _arrival_elapsed: float = 0.0
+var _dismount_elapsed: float = 0.0
+var _smoke_spawn_acc: float = 0.0
+var _tractor_smoke: Array[Dictionary] = []
+var _tractor_tex: Texture2D = null
 
 var _harvest_pops: Array[Dictionary] = []
 var _particles: Array[Dictionary] = []
@@ -75,11 +95,22 @@ var _npk_sb_unknown: StyleBoxFlat
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	atlas_tex = _load_pixel_texture("res://assets/tiles/field_atlas.png")
-	soil_tex = _load_pixel_texture("res://assets/tiles/soil_autotile.png")
-	crops_tex = _load_pixel_texture("res://assets/tiles/crops_atlas.png")
-	farmer_tex = _load_pixel_texture("res://assets/tiles/farmer_sheet.png")
+	atlas_tex = Lighting25DScript.build_lit_texture(
+		_load_pixel_texture("res://assets/tiles/field_atlas.png"),
+		_load_pixel_texture("res://assets/tiles/field_atlas_n.png")
+	)
+	soil_tex = Lighting25DScript.build_lit_texture(
+		_load_pixel_texture("res://assets/tiles/soil_autotile.png"),
+		_load_pixel_texture("res://assets/tiles/soil_autotile_n.png")
+	)
+	village_deco_tex = Lighting25DScript.build_lit_texture(
+		_load_pixel_texture("res://assets/tiles/village_atlas.png"),
+		_load_pixel_texture("res://assets/tiles/village_atlas_n.png")
+	)
+	crops_tex = Lighting25DScript.build_auto_lit_texture(_load_pixel_texture("res://assets/tiles/crops_atlas.png"), 1.6, "cylindrical", 16, 0)
+	farmer_tex = Lighting25DScript.build_auto_lit_texture(_load_pixel_texture("res://assets/tiles/farmer_sheet.png"), 1.4, "cylindrical", int(FARMER_W), 0)
 	cloud_tex = _load_pixel_texture("res://assets/tiles/cloud_shadows.png")
+	_tractor_tex = Lighting25DScript.build_auto_lit_texture(_build_tractor_texture(), 1.8, "cylindrical", 32, 0)
 	_init_weather_drops()
 	_init_cloud_shadows()
 	_init_wind_motes()
@@ -161,6 +192,68 @@ func enqueue_farmer_action(req: Dictionary) -> void:
 	_action_queue.append(req)
 	if _farmer_state == FarmerState.IDLE or (_farmer_state == FarmerState.WALKING and _active_req.is_empty()):
 		_start_next_queued_action()
+	queue_redraw()
+
+
+func is_point_on_tractor(world_pos: Vector2) -> bool:
+	return TRACTOR_HIT_RECT.has_point(world_pos)
+
+
+func is_boarding_or_in_tractor() -> bool:
+	return (
+		_farmer_state == FarmerState.WALKING_TO_TRACTOR
+		or _farmer_state == FarmerState.BOARDING_TRACTOR
+		or _farmer_state == FarmerState.IN_TRACTOR
+		or _farmer_state == FarmerState.TRACTOR_ARRIVING
+		or _farmer_state == FarmerState.DISMOUNTING_TRACTOR
+	)
+
+
+func play_tractor_arrival() -> void:
+	## Drives the mini-tractor onto the country road from the left, stops at the gate, and hops the farmer down!
+	_action_queue.clear()
+	_active_req = {}
+	_tractor_x = -24.0
+	_arrival_elapsed = 0.0
+	_dismount_elapsed = 0.0
+	_smoke_spawn_acc = 0.0
+	farmer_pos = Vector2(_tractor_x - 4.0, TRACTOR_POS.y - 3.0)
+	farmer_target = farmer_pos
+	farmer_facing_left = false
+	_farmer_state = FarmerState.TRACTOR_ARRIVING
+	queue_redraw()
+
+
+func command_board_tractor() -> void:
+	## Walks the farmer onto the top country road, hops into the mini-tractor (~1.25s), and emits tractor_boarded.
+	_action_queue.clear()
+	_active_req = {}
+	_action_elapsed = 0.0
+	_action_impact_fired = false
+	_boarding_elapsed = 0.0
+	_smoke_spawn_acc = 0.0
+	_tractor_x = TRACTOR_POS.x
+
+	var board_spot := TRACTOR_POS + Vector2(-7.0, 9.0)
+	farmer_target = board_spot
+	var dist: float = farmer_pos.distance_to(farmer_target)
+	if dist > TILE_SIZE * 10.0:
+		var dir: Vector2 = (farmer_pos - farmer_target).normalized()
+		farmer_pos = farmer_target + dir * (TILE_SIZE * 7.0)
+	if absf(farmer_target.x - farmer_pos.x) > 0.5:
+		farmer_facing_left = (farmer_target.x < farmer_pos.x)
+	_farmer_state = FarmerState.WALKING_TO_TRACTOR
+	queue_redraw()
+
+
+func dismount_tractor() -> void:
+	_tractor_x = TRACTOR_POS.x
+	_dismount_elapsed = 0.0
+	_boarding_start_pos = TRACTOR_POS + Vector2(-4.0, -3.0)
+	farmer_pos = _boarding_start_pos
+	farmer_target = Vector2(TRACTOR_POS.x, 12.0)
+	farmer_facing_left = false
+	_farmer_state = FarmerState.DISMOUNTING_TRACTOR
 	queue_redraw()
 
 
@@ -350,7 +443,7 @@ func _process(delta: float) -> void:
 		if dist > 1.2:
 			var step := minf(dist, FARMER_SPEED * delta)
 			farmer_pos += to_target.normalized() * step
-			if dist >= 10.0 and absf(to_target.x) > 0.5:
+			if (_active_req.is_empty() or dist >= 10.0) and absf(to_target.x) > 0.5:
 				farmer_facing_left = (to_target.x < 0.0)
 			_farmer_walk_phase += delta * 12.0
 		else:
@@ -372,6 +465,74 @@ func _process(delta: float) -> void:
 			farmer_action_impact.emit(_active_req)
 		if _action_elapsed >= ACTION_DURATION:
 			_start_next_queued_action()
+	elif _farmer_state == FarmerState.WALKING_TO_TRACTOR:
+		var to_t := farmer_target - farmer_pos
+		var dist_t := to_t.length()
+		if dist_t > 1.2:
+			var step_t := minf(dist_t, FARMER_SPEED * 1.15 * delta)
+			farmer_pos += to_t.normalized() * step_t
+			if absf(to_t.x) > 0.5:
+				farmer_facing_left = (to_t.x < 0.0)
+			_farmer_walk_phase += delta * 13.0
+		else:
+			farmer_pos = farmer_target
+			farmer_facing_left = false
+			_boarding_start_pos = farmer_pos
+			_boarding_elapsed = 0.0
+			_smoke_spawn_acc = 0.0
+			_farmer_state = FarmerState.BOARDING_TRACTOR
+	elif _farmer_state == FarmerState.BOARDING_TRACTOR:
+		_boarding_elapsed += delta
+		var hop_t: float = clampf(_boarding_elapsed / 0.45, 0.0, 1.0)
+		var seat_pos := TRACTOR_POS + Vector2(-4.0, -3.0)
+		if hop_t < 1.0:
+			var arc_y: float = -sin(hop_t * PI) * 8.0
+			farmer_pos = _boarding_start_pos.lerp(seat_pos, hop_t) + Vector2(0.0, arc_y)
+		else:
+			farmer_pos = seat_pos
+			_smoke_spawn_acc += delta
+			if _smoke_spawn_acc >= 0.16:
+				_smoke_spawn_acc = 0.0
+				_spawn_tractor_smoke()
+		if _boarding_elapsed >= BOARDING_DURATION:
+			_farmer_state = FarmerState.IN_TRACTOR
+			tractor_boarded.emit()
+	elif _farmer_state == FarmerState.IN_TRACTOR:
+		_smoke_spawn_acc += delta
+		if _smoke_spawn_acc >= 0.35:
+			_smoke_spawn_acc = 0.0
+			_spawn_tractor_smoke()
+	elif _farmer_state == FarmerState.TRACTOR_ARRIVING:
+		_arrival_elapsed += delta
+		var dur: float = 0.95
+		var t: float = clampf(_arrival_elapsed / dur, 0.0, 1.0)
+		var eased: float = 1.0 - pow(1.0 - t, 2.2) # smooth ease-out deceleration
+		_tractor_x = lerpf(-24.0, TRACTOR_POS.x, eased)
+		farmer_pos = Vector2(_tractor_x - 4.0, TRACTOR_POS.y - 3.0)
+		_smoke_spawn_acc += delta
+		if _smoke_spawn_acc >= 0.12:
+			_smoke_spawn_acc = 0.0
+			_spawn_tractor_smoke()
+		if t >= 1.0:
+			_tractor_x = TRACTOR_POS.x
+			dismount_tractor()
+	elif _farmer_state == FarmerState.DISMOUNTING_TRACTOR:
+		_dismount_elapsed += delta
+		var hop_dur: float = 0.44
+		var t: float = clampf(_dismount_elapsed / hop_dur, 0.0, 1.0)
+		var arc_y: float = -sin(t * PI) * 8.0
+		farmer_pos = _boarding_start_pos.lerp(farmer_target, t) + Vector2(0.0, arc_y)
+		if t >= 1.0:
+			farmer_pos = farmer_target
+			_farmer_state = FarmerState.IDLE
+
+	for i: int in range(_tractor_smoke.size() - 1, -1, -1):
+		var sm: Dictionary = _tractor_smoke[i]
+		sm["life"] = float(sm["life"]) - delta
+		sm["pos"] = (sm["pos"] as Vector2) + (sm["vel"] as Vector2) * delta
+		sm["radius"] = float(sm["radius"]) + delta * 3.2
+		if float(sm["life"]) <= 0.0:
+			_tractor_smoke.remove_at(i)
 
 	for i in range(_harvest_pops.size() - 1, -1, -1):
 		var hp: Dictionary = _harvest_pops[i]
@@ -457,6 +618,12 @@ func _draw() -> void:
 	var wet_thresh := float(simulation.config.get("soil", {}).get("moisture_waterlogged_threshold", 82.0))
 	var dry_thresh := float(simulation.config.get("soil", {}).get("moisture_dry_threshold", 25.0))
 
+	# Pass -1: Scenic Eastward meadow border around the 10x14 farm plot
+	_draw_field_surroundings()
+
+	# Pass 0: Top Country Road strip with 3D wooden fence gate, gate lantern, crates & parked mini-tractor
+	_draw_country_road()
+
 	# Pass 1: Organic meadow grass + wind grass blades + 4-bit autotiled rounded 3D soil beds
 	for y in range(simulation.height):
 		for x in range(simulation.width):
@@ -480,7 +647,11 @@ func _draw() -> void:
 				var is_wet := moist >= dry_thresh
 				var soil_row := 0
 				if s_state == GridSimulation.SoilState.VANGATO:
-					soil_row = 1 if is_wet else 0
+					var v_idx: int = (x & 1) | ((y & 1) << 1)
+					if is_wet:
+						soil_row = 1 if v_idx == 0 else (7 + v_idx)
+					else:
+						soil_row = 0 if v_idx == 0 else (4 + v_idx)
 				else:
 					if moist > wet_thresh:
 						soil_row = 4
@@ -580,20 +751,26 @@ func _draw() -> void:
 				draw_set_transform_matrix(xform)
 				draw_texture_rect_region(crops_tex, local_dst, crop_src, shadow_tint)
 
-		if farmer_tex != null:
+		if farmer_tex != null and _farmer_state != FarmerState.IN_TRACTOR and _farmer_state != FarmerState.TRACTOR_ARRIVING and not (_farmer_state == FarmerState.BOARDING_TRACTOR and _boarding_elapsed >= 0.45):
 			var fc: Vector2i = _get_farmer_frame()
 			var farmer_src := Rect2(float(fc.x) * FARMER_W, float(fc.y) * FARMER_H, FARMER_W, FARMER_H)
-			var farmer_dst := Rect2(-FARMER_W * 0.5, -FARMER_H + 3.0, FARMER_W, FARMER_H)
+			# Keep feet at local y = 0 so skew/scale never detaches shadow from feet
+			var shadow_dst := Rect2(-FARMER_W * 0.5, -FARMER_H + 2.0, FARMER_W, FARMER_H)
 			var sx: float = -1.0 if farmer_facing_left else 1.0
-			var farmer_xform := Transform2D(Vector2(sx, 0.0), Vector2(-shadow_skew_x, shadow_scale_y), farmer_pos)
+			var feet_pivot := farmer_pos + Vector2(0.0, 1.0)
+			var farmer_xform := Transform2D(Vector2(sx, 0.0), Vector2(-shadow_skew_x, shadow_scale_y), feet_pivot)
 			draw_set_transform_matrix(farmer_xform)
-			draw_texture_rect_region(farmer_tex, farmer_dst, farmer_src, shadow_tint)
+			draw_texture_rect_region(farmer_tex, shadow_dst, farmer_src, shadow_tint)
 
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	# Pass 2: Y-sorted 3/4-perspective crops (16x20) + detailed 24x28 farmer avatar
+	var farmer_on_road: bool = (farmer_pos.y < 0.0)
 	var farmer_row := clampi(int(floor(farmer_pos.y / TILE_SIZE)), 0, simulation.height - 1)
 	var farmer_drawn := false
+	if farmer_on_road and farmer_tex != null:
+		_draw_farmer()
+		farmer_drawn = true
 	for y in range(simulation.height):
 		for x in range(simulation.width):
 			var cell := simulation.get_cell(x, y)
@@ -718,6 +895,9 @@ func _draw() -> void:
 			var mote_col := Color(1.0, 0.96, 0.78, m_alpha)
 			draw_rect(Rect2(mx, my, 1.0, 1.0), mote_col)
 
+	# Pass 2.5: Scenic border 3D trees & wooden fence posts framing the plot (Eastward depth!)
+	_draw_border_trees_and_props()
+
 	# Pass 6: Floating feedback labels
 	var font := ThemeDB.fallback_font
 	for ft in _floating_texts:
@@ -728,20 +908,25 @@ func _draw() -> void:
 
 
 func _draw_grass_wind_blades(gx: int, gy: int) -> void:
+	## Crisp pixel-art meadow grass tufts & rare subtle clover clusters (harmonious with pixel grid).
 	var h: int = ((gx + 11) * 73856093 ^ (gy + 23) * 19349663) & 0xFFFF
-	if (h % 5) == 0:
+	# Soft organic macro sunlit/shaded meadow patches so the unworked field never looks flat
+	var patch_v: float = sin(float(gx) * 0.65 + 0.4) * cos(float(gy) * 0.55 + 0.9)
+	if patch_v > 0.42:
+		draw_rect(Rect2(float(gx) * TILE_SIZE, float(gy) * TILE_SIZE, TILE_SIZE, TILE_SIZE), Color(0.76, 0.90, 0.42, 0.08))
+	elif patch_v < -0.45:
+		draw_rect(Rect2(float(gx) * TILE_SIZE, float(gy) * TILE_SIZE, TILE_SIZE, TILE_SIZE), Color(0.18, 0.36, 0.14, 0.07))
+
+	if (h % 3) != 0:
 		return
 	var gust: float = _get_wind_gust(float(gx), float(gy))
-	var sway_x: float = gust * 1.5
-	var blade_col := Color(0.46, 0.72, 0.30, 0.72)
-	var bx1: float = float(gx) * TILE_SIZE + 3.0 + float(h % 9)
-	var by1: float = float(gy) * TILE_SIZE + 6.0 + float((h >> 4) % 8)
-	draw_line(Vector2(bx1, by1), Vector2(bx1 + sway_x, by1 - 2.2), blade_col, 1.0)
-	if ((h >> 8) % 2) == 0:
-		var blade_col2 := Color(0.54, 0.78, 0.34, 0.65)
-		var bx2: float = float(gx) * TILE_SIZE + 2.0 + float((h >> 3) % 10)
-		var by2: float = float(gy) * TILE_SIZE + 5.0 + float((h >> 7) % 9)
-		draw_line(Vector2(bx2, by2), Vector2(bx2 + sway_x * 0.9, by2 - 2.0), blade_col2, 1.0)
+	var sway_px: float = round(gust * 1.1)
+	var bx: float = floor(float(gx) * TILE_SIZE + 3.0 + float(h % 9))
+	var by: float = floor(float(gy) * TILE_SIZE + 6.0 + float((h >> 4) % 7))
+	# Crisp 1x2 pixel grass tuft + sunlit swaying tip
+	draw_rect(Rect2(bx, by, 2.0, 1.0), Color(0.28, 0.50, 0.20, 0.55))
+	draw_rect(Rect2(bx + sway_px * 0.5, by - 1.0, 1.0, 1.0), Color(0.50, 0.72, 0.30, 0.70))
+	draw_rect(Rect2(bx + 1.0 + sway_px, by - 2.0, 1.0, 1.0), Color(0.64, 0.82, 0.38, 0.65))
 
 
 func _draw_cloud_blob(center: Vector2, rx: float, ry: float, alpha: float) -> void:
@@ -779,9 +964,235 @@ func _get_farmer_frame() -> Vector2i:
 
 
 func _draw_farmer() -> void:
+	if _farmer_state == FarmerState.IN_TRACTOR or _farmer_state == FarmerState.TRACTOR_ARRIVING or (_farmer_state == FarmerState.BOARDING_TRACTOR and _boarding_elapsed >= 0.45):
+		return
 	var fc: Vector2i = _get_farmer_frame()
 	var src := Rect2(float(fc.x) * FARMER_W, float(fc.y) * FARMER_H, FARMER_W, FARMER_H)
 	var sx: float = -1.0 if farmer_facing_left else 1.0
 	draw_set_transform(farmer_pos, 0.0, Vector2(sx, 1.0))
 	draw_texture_rect_region(farmer_tex, Rect2(-FARMER_W * 0.5, -FARMER_H + 3.0, FARMER_W, FARMER_H), src)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _spawn_tractor_smoke() -> void:
+	var exhaust_tip := Vector2(_tractor_x, TRACTOR_POS.y) + Vector2(10.0, -14.0)
+	_tractor_smoke.append({
+		"pos": exhaust_tip,
+		"vel": Vector2(randf_range(-6.0, 1.0), randf_range(-16.0, -11.0)),
+		"life": 0.65,
+		"max_life": 0.65,
+		"radius": 2.0,
+	})
+
+
+func _draw_field_surroundings() -> void:
+	## Open, natural Stardew meadow framing the playable 10x14 plot (no side planters, no bottom fence!).
+	var fw: int = simulation.width
+	var fh: int = simulation.height
+	# Seamless outer meadow grass tiles framing left (-1), right (fw), and open bottom (fh..fh+1)
+	for gy: int in range(0, fh + 2):
+		for gx: int in [-1, fw]:
+			var gv: int = (absi(gx) * 7 + gy * 13) % 4
+			draw_texture_rect_region(atlas_tex, Rect2(float(gx) * TILE_SIZE, float(gy) * TILE_SIZE, TILE_SIZE, TILE_SIZE), _tile_src(gv, 0))
+	for gx: int in range(0, fw):
+		for gy: int in [fh, fh + 1]:
+			var gv: int = (gx * 7 + gy * 13) % 4
+			draw_texture_rect_region(atlas_tex, Rect2(float(gx) * TILE_SIZE, float(gy) * TILE_SIZE, TILE_SIZE, TILE_SIZE), _tile_src(gv, 0))
+
+	# Organic packed-earth garden entrance curving gently from the north gate into the meadow
+	var earth_edge := Color(0.52, 0.38, 0.22, 0.68)
+	var earth_mid := Color(0.68, 0.52, 0.32, 0.90)
+	var earth_hi := Color(0.78, 0.63, 0.42, 0.85)
+	draw_rect(Rect2(64.0, -4.0, 32.0, 10.0), earth_edge)
+	draw_rect(Rect2(65.0, -4.0, 30.0, 8.0), earth_mid)
+	draw_rect(Rect2(68.0, 4.0, 24.0, 6.0), earth_edge)
+	draw_rect(Rect2(69.0, 3.0, 22.0, 5.0), earth_mid)
+	draw_rect(Rect2(72.0, 8.0, 16.0, 4.0), earth_edge)
+	draw_rect(Rect2(73.0, 7.0, 14.0, 3.0), earth_mid)
+	# Subtle warm path pebbles & worn center sheen
+	draw_rect(Rect2(71.0, -1.0, 18.0, 4.0), earth_hi)
+	draw_rect(Rect2(74.0, 4.0, 12.0, 3.0), earth_hi)
+	for pb: Vector2 in [Vector2(67.0, 2.0), Vector2(91.0, 1.0), Vector2(71.0, 9.0), Vector2(86.0, 8.0)]:
+		draw_rect(Rect2(pb.x, pb.y, 2.0, 1.0), Color(0.45, 0.33, 0.20, 0.72))
+
+
+func _draw_border_trees_and_props() -> void:
+	## Lush 48x64 Stardew Oak & Pine trees + rustic gate props framing the north & outer corners!
+	if village_deco_tex == null:
+		return
+	var fw: float = float(simulation.width) * TILE_SIZE
+	var fh: float = float(simulation.height) * TILE_SIZE
+	var oak_tall := Rect2(400.0, 208.0, 48.0, 64.0)
+	var pine_tall := Rect2(448.0, 208.0, 48.0, 64.0)
+	var crates_src := Rect2(112.0, 16.0, 16.0, 16.0)
+	var bush_src := Rect2(16.0, 16.0, 16.0, 16.0)
+	var lantern_src := Rect2(32.0, 16.0, 16.0, 32.0)
+
+	# Tall 48x64 Stardew trees tucked gracefully into the upper corners & far outer edges
+	draw_texture_rect_region(village_deco_tex, Rect2(-34.0, -44.0, 48.0, 64.0), oak_tall)
+	draw_texture_rect_region(village_deco_tex, Rect2(fw - 14.0, -46.0, 48.0, 64.0), pine_tall)
+	draw_texture_rect_region(village_deco_tex, Rect2(-38.0, fh * 0.45, 48.0, 64.0), pine_tall)
+	draw_texture_rect_region(village_deco_tex, Rect2(fw - 10.0, fh * 0.42, 48.0, 64.0), oak_tall)
+
+	# Harvest crates & barrel tucked by the upper-left fence + potted bush by gate
+	draw_texture_rect_region(village_deco_tex, Rect2(14.0, -15.0, 16.0, 16.0), crates_src)
+	draw_texture_rect_region(village_deco_tex, Rect2(49.0, -13.0, 14.0, 14.0), bush_src)
+
+	# Warm iron gate lantern right beside the entrance gate!
+	draw_texture_rect_region(village_deco_tex, Rect2(96.0, -30.0, 16.0, 32.0), lantern_src)
+
+
+func _draw_country_road() -> void:
+	var field_w: float = float(simulation.width) * TILE_SIZE
+	# Full-bleed top grass verge & textured country dirt road (using 2.5D village_atlas!)
+	for gx: int in range(-1, simulation.width + 1):
+		var x0: float = float(gx) * TILE_SIZE
+		if village_deco_tex != null:
+			draw_texture_rect_region(village_deco_tex, Rect2(x0, -ROAD_HEIGHT - 8.0, TILE_SIZE, TILE_SIZE), Rect2(0.0, 0.0, 16.0, 16.0))
+			draw_texture_rect_region(village_deco_tex, Rect2(x0, -ROAD_HEIGHT + 5.0, TILE_SIZE, TILE_SIZE), Rect2(7.0 * 16.0, 0.0, 16.0, 16.0))
+			draw_texture_rect_region(village_deco_tex, Rect2(x0, -ROAD_HEIGHT + 14.0, TILE_SIZE, TILE_SIZE), Rect2(7.0 * 16.0, 0.0, 16.0, 16.0))
+			draw_texture_rect_region(village_deco_tex, Rect2(x0, -8.0, TILE_SIZE, 10.0), Rect2(float((absi(gx) * 3) % 4) * 16.0, 0.0, 16.0, 10.0))
+		else:
+			draw_rect(Rect2(x0, -ROAD_HEIGHT, TILE_SIZE, ROAD_HEIGHT), Color(0.72, 0.58, 0.39))
+
+	# Soft grassy road verge shadow + warm dirt path connecting road cleanly through the gate (x = 64..96)
+	draw_rect(Rect2(-TILE_SIZE, -ROAD_HEIGHT + 5.0, field_w + TILE_SIZE * 2.0, 2.0), Color(0.18, 0.30, 0.14, 0.42))
+	draw_rect(Rect2(-TILE_SIZE, -8.0, field_w + TILE_SIZE * 2.0, 2.5), Color(0.16, 0.24, 0.12, 0.30))
+	draw_rect(Rect2(64.0, -11.0, 32.0, 10.0), Color(0.68, 0.52, 0.32, 0.92))
+	draw_rect(Rect2(67.0, -10.0, 26.0, 7.0), Color(0.78, 0.63, 0.42, 0.85))
+	if village_deco_tex != null:
+		# 3D wooden fence panels on either side of the gate (open at x = 64..96)
+		for gx: int in range(-1, simulation.width + 1):
+			if gx == 4 or gx == 5:
+				continue
+			draw_texture_rect_region(
+				village_deco_tex,
+				Rect2(float(gx) * TILE_SIZE, -14.0, TILE_SIZE, TILE_SIZE),
+				Rect2(0.0, 16.0, 16.0, 16.0)
+			)
+
+	# Mini-tractor shadow & engine chug bounce when running
+	var engine_running: bool = (
+		_farmer_state == FarmerState.IN_TRACTOR
+		or _farmer_state == FarmerState.TRACTOR_ARRIVING
+		or (_farmer_state == FarmerState.BOARDING_TRACTOR and _boarding_elapsed >= 0.45)
+	)
+	var bounce_y: float = sin(_anim_time * 34.0) * 0.65 if engine_running else 0.0
+	var cur_tractor_pos := Vector2(_tractor_x, TRACTOR_POS.y)
+	var tr_pos := cur_tractor_pos + Vector2(0.0, bounce_y)
+
+	# Ground shadow under tractor
+	draw_rect(Rect2(cur_tractor_pos.x - 15.0, cur_tractor_pos.y + 4.0, 30.0, 4.0), Color(0.0, 0.0, 0.0, 0.28))
+
+	# Draw tractor pixel-art texture (32x24)
+	if _tractor_tex != null:
+		draw_texture_rect(_tractor_tex, Rect2(tr_pos.x - 16.0, tr_pos.y - 16.0, 32.0, 24.0), false)
+
+	# If farmer is seated inside the tractor, draw their straw hat & shoulders in the seat!
+	if engine_running:
+		var seat := tr_pos + Vector2(-5.0, -10.0)
+		# Shoulders / blue overalls
+		draw_rect(Rect2(seat.x - 3.0, seat.y + 1.0, 6.0, 4.0), Color(0.24, 0.46, 0.72))
+		# Face
+		draw_rect(Rect2(seat.x - 2.0, seat.y - 2.0, 4.0, 3.0), Color(0.95, 0.78, 0.62))
+		# Iconic straw hat
+		draw_rect(Rect2(seat.x - 5.0, seat.y - 4.0, 10.0, 2.0), Color(0.92, 0.76, 0.34))
+		draw_rect(Rect2(seat.x - 3.0, seat.y - 6.0, 6.0, 2.0), Color(0.86, 0.68, 0.26))
+		draw_rect(Rect2(seat.x - 3.0, seat.y - 4.0, 6.0, 1.0), Color(0.76, 0.24, 0.20))
+
+	# Warm headlight glow at dusk/night
+	var night_i: float = time_weather.get_night_intensity() if time_weather != null else 0.0
+	if night_i > 0.1 or engine_running:
+		var glow_a: float = maxf(night_i * 0.45, 0.22 if engine_running else 0.0)
+		draw_colored_polygon(
+			PackedVector2Array([
+				tr_pos + Vector2(14.0, -4.0),
+				tr_pos + Vector2(30.0, -10.0),
+				tr_pos + Vector2(30.0, 3.0),
+			]),
+			Color(1.0, 0.94, 0.62, glow_a)
+		)
+
+	# Exhaust smoke puffs
+	for sm: Dictionary in _tractor_smoke:
+		var alpha: float = clampf(float(sm["life"]) / maxf(0.01, float(sm["max_life"])), 0.0, 1.0) * 0.72
+		draw_circle(sm["pos"] as Vector2, float(sm["radius"]), Color(0.92, 0.92, 0.94, alpha))
+
+
+func _build_tractor_texture() -> Texture2D:
+	## Procedural crisp 32x24 3/4 top-down red mini-tractor facing right
+	## (shows sunlit top hood plane, wide rear fenders, far-side wheel peek & 3/4 tread).
+	var img := Image.create(32, 24, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var outline := Color(0.14, 0.09, 0.08)
+	var red_main := Color(0.82, 0.22, 0.18)
+	var red_hi := Color(0.96, 0.40, 0.30)
+	var red_dark := Color(0.56, 0.13, 0.11)
+	var tire := Color(0.18, 0.18, 0.20)
+	var tire_hi := Color(0.32, 0.33, 0.38)
+	var rim := Color(0.94, 0.78, 0.28)
+	var metal := Color(0.45, 0.48, 0.54)
+	var metal_hi := Color(0.74, 0.78, 0.84)
+	var seat_col := Color(0.36, 0.22, 0.12)
+	var seat_hi := Color(0.54, 0.36, 0.22)
+	var lamp := Color(1.0, 0.94, 0.56)
+
+	var fill_r := func(x0: int, y0: int, w: int, h: int, col: Color) -> void:
+		for yy: int in range(y0, y0 + h):
+			for xx: int in range(x0, x0 + w):
+				if xx >= 0 and xx < 32 and yy >= 0 and yy < 24:
+					img.set_pixel(xx, yy, col)
+
+	# Far-side rear tire peek (true 3/4 top-down depth)
+	fill_r.call(7, 10, 7, 5, outline)
+	fill_r.call(8, 11, 5, 3, tire_hi)
+
+	# Exhaust pipe (front-right hood)
+	fill_r.call(24, 2, 3, 7, outline)
+	fill_r.call(25, 3, 1, 6, metal_hi)
+	fill_r.call(24, 2, 2, 1, metal)
+
+	# Steering column & wheel seen from 3/4 above
+	fill_r.call(15, 5, 2, 5, outline)
+	fill_r.call(13, 4, 5, 3, outline)
+	fill_r.call(14, 5, 3, 1, metal_hi)
+
+	# Driver seat cushion with 3/4 top lip
+	fill_r.call(6, 7, 7, 5, outline)
+	fill_r.call(7, 8, 5, 3, seat_col)
+	fill_r.call(7, 8, 5, 1, seat_hi)
+
+	# Tractor hood & body (bright sunlit top hood plane + side body + dark underside)
+	fill_r.call(14, 7, 14, 10, outline)
+	fill_r.call(15, 8, 12, 3, red_hi)
+	fill_r.call(15, 11, 12, 3, red_main)
+	fill_r.call(15, 14, 12, 2, red_dark)
+	# Engine grille vents
+	fill_r.call(20, 11, 5, 4, metal)
+	fill_r.call(21, 12, 3, 1, outline)
+	fill_r.call(21, 14, 3, 1, outline)
+	# Headlight
+	fill_r.call(27, 10, 2, 3, lamp)
+
+	# Rear fender with 3/4 top surface
+	fill_r.call(4, 10, 12, 7, outline)
+	fill_r.call(5, 11, 10, 2, red_hi)
+	fill_r.call(5, 13, 10, 3, red_main)
+
+	# Big rear wheel (x=4..13, y=13..22) with 3/4 top tread
+	fill_r.call(5, 13, 8, 10, outline)
+	fill_r.call(4, 14, 10, 8, outline)
+	fill_r.call(5, 14, 8, 8, tire)
+	fill_r.call(6, 14, 6, 2, tire_hi)
+	fill_r.call(7, 16, 4, 4, rim)
+	fill_r.call(8, 17, 2, 2, metal)
+
+	# Smaller front wheel (x=22..28, y=16..22)
+	fill_r.call(23, 16, 5, 7, outline)
+	fill_r.call(22, 17, 7, 5, outline)
+	fill_r.call(23, 17, 5, 5, tire)
+	fill_r.call(24, 17, 3, 1, tire_hi)
+	fill_r.call(24, 18, 3, 3, rim)
+	fill_r.call(25, 19, 1, 1, metal)
+
+	return ImageTexture.create_from_image(img)
