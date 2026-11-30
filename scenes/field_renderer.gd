@@ -31,6 +31,8 @@ const STRUCTURE_COLS := {
 	"telo_tnt": 0,
 	"campana_vetro": 1,
 	"irrigatore_base": 2,
+	"irrigatore_qualita": 3,
+	"irrigatore_pro": 4,
 }
 const ACTION_SHEET_ROWS := {
 	"spade": 1,
@@ -805,12 +807,15 @@ func _draw() -> void:
 					var crop_dst := Rect2(x * TILE_SIZE, y * TILE_SIZE + CROP_Y_OFFSET, TILE_SIZE, CROP_H)
 					draw_texture_rect_region(crops_tex, crop_dst, crop_src)
 
-			# Draw v0.3c 1x1 Structure (sprinkler on tile, translucent fleece/glass cloche over crop!)
-			if not sid.is_empty() and structures_tex != null and STRUCTURE_COLS.has(sid):
-				var s_col: int = int(STRUCTURE_COLS[sid])
-				var s_src := Rect2(s_col * TILE_SIZE, 0.0, TILE_SIZE, CROP_H)
-				var s_dst := Rect2(x * TILE_SIZE, y * TILE_SIZE + CROP_Y_OFFSET, TILE_SIZE, CROP_H)
-				draw_texture_rect_region(structures_tex, s_dst, s_src)
+			# Draw v0.3c 1x1 Structure (modular auto-connecting glass cloches, TNT fleece, or tiered sprinklers)
+			if not sid.is_empty():
+				if GridSimulation.is_glass_cloche(sid):
+					_draw_modular_cloche(x, y, sid)
+				elif structures_tex != null and STRUCTURE_COLS.has(sid):
+					var s_col: int = int(STRUCTURE_COLS[sid])
+					var s_src := Rect2(s_col * TILE_SIZE, 0.0, TILE_SIZE, CROP_H)
+					var s_dst := Rect2(x * TILE_SIZE, y * TILE_SIZE + CROP_Y_OFFSET, TILE_SIZE, CROP_H)
+					draw_texture_rect_region(structures_tex, s_dst, s_src)
 
 			if not crop.is_empty():
 				var stress := str(crop.get("stress_reason", ""))
@@ -828,18 +833,16 @@ func _draw() -> void:
 	if not farmer_drawn and farmer_tex != null:
 		_draw_farmer()
 
-	# Pass 3: Selected tile highlight + 3x3 sprinkler coverage preview
+	# Pass 3: Selected tile highlight + tiered sprinkler coverage preview (includes own tile)
 	if selected_tile.x >= 0 and selected_tile.y >= 0:
 		var sel_cell := simulation.get_cell(selected_tile.x, selected_tile.y)
-		if str(sel_cell.get("structure", "")) == "irrigatore_base":
-			for dy: int in range(-1, 2):
-				for dx: int in range(-1, 2):
-					if dx == 0 and dy == 0:
-						continue
-					var nx: int = selected_tile.x + dx
-					var ny: int = selected_tile.y + dy
-					if simulation.is_valid(nx, ny):
-						draw_rect(Rect2(nx * TILE_SIZE + 1, ny * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2), Color(0.35, 0.78, 0.98, 0.24), true)
+		var sel_sid: String = str(sel_cell.get("structure", ""))
+		if GridSimulation.is_sprinkler(sel_sid):
+			for off: Vector2i in GridSimulation.get_sprinkler_offsets(sel_sid):
+				var nx: int = selected_tile.x + off.x
+				var ny: int = selected_tile.y + off.y
+				if simulation.is_valid(nx, ny):
+					draw_rect(Rect2(nx * TILE_SIZE + 1, ny * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2), Color(0.35, 0.78, 0.98, 0.24), true)
 		var sel_dst := Rect2(selected_tile.x * TILE_SIZE, selected_tile.y * TILE_SIZE, TILE_SIZE, TILE_SIZE)
 		draw_texture_rect_region(atlas_tex, sel_dst, _tile_src(4, 1))
 
@@ -1144,4 +1147,76 @@ func _draw_country_road() -> void:
 	for sm: Dictionary in _tractor_smoke:
 		var alpha: float = clampf(float(sm["life"]) / maxf(0.01, float(sm["max_life"])), 0.0, 1.0) * 0.72
 		draw_circle(sm["pos"] as Vector2, float(sm["radius"]), Color(0.92, 0.92, 0.94, alpha))
+
+
+func _has_same_cloche(gx: int, gy: int, sid: String) -> bool:
+	if simulation == null or not simulation.is_valid(gx, gy):
+		return false
+	return str(simulation.get_cell(gx, gy).get("structure", "")) == sid
+
+
+func _draw_modular_cloche(gx: int, gy: int, sid: String) -> void:
+	var has_n: bool = _has_same_cloche(gx, gy - 1, sid)
+	var has_s: bool = _has_same_cloche(gx, gy + 1, sid)
+	var has_w: bool = _has_same_cloche(gx - 1, gy, sid)
+	var has_e: bool = _has_same_cloche(gx + 1, gy, sid)
+
+	# Tier-specific Stardew frame & glass palette
+	var frame_dark := Color(0.36, 0.22, 0.12)
+	var frame_mid := Color(0.76, 0.54, 0.32)
+	var frame_hi := Color(0.90, 0.72, 0.48)
+	var glass_tint := Color(0.52, 0.82, 0.94, 0.40)
+	if sid == "campana_rinforzata":
+		frame_dark = Color(0.18, 0.22, 0.28)
+		frame_mid = Color(0.56, 0.64, 0.74)
+		frame_hi = Color(0.84, 0.89, 0.94)
+		glass_tint = Color(0.58, 0.86, 0.96, 0.44)
+	elif sid == "serra_termica":
+		frame_dark = Color(0.46, 0.26, 0.08)
+		frame_mid = Color(0.92, 0.74, 0.22)
+		frame_hi = Color(1.0, 0.92, 0.54)
+		glass_tint = Color(0.68, 0.92, 0.99, 0.48)
+
+	var ox: float = float(gx) * TILE_SIZE
+	var oy: float = float(gy) * TILE_SIZE
+	var x0: float = ox if has_w else (ox + 1.0)
+	var x1: float = (ox + TILE_SIZE) if has_e else (ox + TILE_SIZE - 1.0)
+	var y0: float = oy if has_n else (oy - 2.0)
+	var y1: float = (oy + TILE_SIZE) if has_s else (oy + TILE_SIZE - 1.0)
+	var w: float = x1 - x0
+	var h: float = y1 - y0
+
+	# Soft ground shadow along exposed south base
+	if not has_s:
+		draw_rect(Rect2(x0 + 1.0, y1, maxf(0.0, w - 2.0), 1.5), Color(0.08, 0.06, 0.05, 0.32), true)
+
+	# Translucent glass canopy
+	draw_rect(Rect2(x0, y0, w, h), glass_tint, true)
+
+	# Subtle glass mullion seam on connected sides so multi-tile greenhouses read cleanly
+	var mullion_col := Color(frame_hi.r, frame_hi.g, frame_hi.b, 0.26)
+	if has_e:
+		draw_rect(Rect2(ox + TILE_SIZE - 1.0, y0 + 1.0, 1.0, maxf(0.0, h - 2.0)), mullion_col, true)
+	if has_s:
+		draw_rect(Rect2(x0 + 1.0, oy + TILE_SIZE - 1.0, maxf(0.0, w - 2.0), 1.0), mullion_col, true)
+
+	# Crisp specular glass highlight glint
+	var glint_col := Color(0.96, 0.99, 1.0, 0.72)
+	draw_rect(Rect2(x0 + 3.0, y0 + 3.0, 2.0, 1.0), glint_col, true)
+	draw_rect(Rect2(x0 + 2.0, y0 + 4.0, 1.0, 2.0), glint_col, true)
+
+	# Exposed perimeter walls & structural rails
+	if not has_n:
+		draw_rect(Rect2(x0, y0, w, 1.0), frame_dark, true)
+		draw_rect(Rect2(x0, y0 + 1.0, w, 1.0), frame_hi, true)
+	if not has_s:
+		draw_rect(Rect2(x0, y1 - 2.0, w, 1.0), frame_mid, true)
+		draw_rect(Rect2(x0, y1 - 1.0, w, 1.0), frame_dark, true)
+	if not has_w:
+		draw_rect(Rect2(x0, y0, 1.0, h), frame_dark, true)
+		draw_rect(Rect2(x0 + 1.0, y0 + 1.0, 1.0, maxf(0.0, h - 2.0)), frame_mid, true)
+	if not has_e:
+		draw_rect(Rect2(x1 - 1.0, y0, 1.0, h), frame_dark, true)
+		draw_rect(Rect2(x1 - 2.0, y0 + 1.0, 1.0, maxf(0.0, h - 2.0)), frame_mid, true)
+
 

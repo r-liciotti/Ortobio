@@ -609,7 +609,7 @@ func _apply_active_tool(tile: Vector2i, is_initial_tap: bool = true) -> void:
 		if not can_remove_struct and not can_till_incolto and not can_till_gm:
 			return
 	elif tid == "rake":
-		if has_crop or existing_struct == "irrigatore_base" or s_state != GridSimulation.SoilState.VANGATO:
+		if has_crop or GridSimulation.is_sprinkler(existing_struct) or s_state != GridSimulation.SoilState.VANGATO:
 			if s_state == GridSimulation.SoilState.INCOLTO:
 				_show_toast("Prima dissoda la terra con la Vanga.")
 			return
@@ -623,7 +623,7 @@ func _apply_active_tool(tile: Vector2i, is_initial_tap: bool = true) -> void:
 			if is_initial_tap:
 				_show_toast("C'e gia una struttura qui! Usa la Vanga per rimuoverla.")
 			return
-		if b_sid == "irrigatore_base":
+		if GridSimulation.is_sprinkler(b_sid):
 			if has_crop:
 				if is_initial_tap:
 					_show_toast("L'Irrigatore va posizionato su una zolla libera (senza coltura).")
@@ -636,9 +636,9 @@ func _apply_active_tool(tile: Vector2i, is_initial_tap: bool = true) -> void:
 	elif tid.begins_with("seed:"):
 		if has_crop:
 			return
-		if existing_struct == "irrigatore_base":
+		if GridSimulation.is_sprinkler(existing_struct):
 			if is_initial_tap:
-				_show_toast("Qui c'e un Irrigatore! Semina sulle 8 zolle attorno.")
+				_show_toast("Qui c'e un Irrigatore! Semina sulle zolle attorno.")
 			return
 		if s_state != GridSimulation.SoilState.RASTRELLATO:
 			_show_toast("Prepara il letto di semina col Rastrello.")

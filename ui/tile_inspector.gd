@@ -253,14 +253,12 @@ func inspect_cell(cell: Dictionary, sim: GridSimulation, tw: TimeWeatherManager)
 		_thermal_label.visible = true
 
 	var sid: String = str(cell.get("structure", ""))
-	if sid == "telo_tnt":
-		_structure_label.text = "Struttura: Telo TNT (+4.5°C anti-gelo · Vanga per rimuovere)"
-		_structure_label.visible = true
-	elif sid == "campana_vetro":
-		_structure_label.text = "Struttura: Campana di Vetro (+9°C gelo, +20% crescita · Vanga per rimuovere)"
-		_structure_label.visible = true
-	elif sid == "irrigatore_base":
-		_structure_label.text = "Struttura: Irrigatore Base (innaffia 3x3 ogni mattina · Vanga per rimuovere)"
+	var sdef: Dictionary = GridSimulation.get_structure_def(sid)
+	if not sdef.is_empty():
+		_structure_label.text = "Struttura: %s (%s · Vanga per rimuovere)" % [
+			str(sdef.get("label", sid)),
+			str(sdef.get("summary", "")),
+		]
 		_structure_label.visible = true
 	else:
 		_structure_label.visible = false

@@ -8,6 +8,101 @@ enum SoilState {
 	RASTRELLATO = 2,
 }
 
+const STRUCTURE_DEFS: Dictionary = {
+	"telo_tnt": {
+		"kind": "fleece",
+		"label": "Telo TNT",
+		"summary": "Scudo gelo +4.5°C",
+		"frost_shield": 4.5,
+		"warmth_bonus": 2.0,
+		"germ_bonus": 2.0,
+		"growth_mult": 1.0,
+		"evap_mult": 0.90,
+	},
+	"campana_vetro": {
+		"kind": "cloche",
+		"tier": 1,
+		"label": "Campana Vetro Lv.1",
+		"summary": "+7°C gelo, +15% crescita",
+		"frost_shield": 7.0,
+		"warmth_bonus": 3.0,
+		"germ_bonus": 3.5,
+		"growth_mult": 1.15,
+		"evap_mult": 0.90,
+	},
+	"campana_rinforzata": {
+		"kind": "cloche",
+		"tier": 2,
+		"label": "Campana Ferro Lv.2",
+		"summary": "+11°C gelo, +25% crescita, -25% evap.",
+		"frost_shield": 11.0,
+		"warmth_bonus": 4.5,
+		"germ_bonus": 5.0,
+		"growth_mult": 1.25,
+		"evap_mult": 0.75,
+	},
+	"serra_termica": {
+		"kind": "cloche",
+		"tier": 3,
+		"label": "Serra Termica Lv.3",
+		"summary": "+16°C gelo, +35% crescita, -50% evap.",
+		"frost_shield": 16.0,
+		"warmth_bonus": 6.5,
+		"germ_bonus": 7.0,
+		"growth_mult": 1.35,
+		"evap_mult": 0.50,
+	},
+	"irrigatore_base": {
+		"kind": "sprinkler",
+		"tier": 1,
+		"pattern": "cross",
+		"label": "Irrigatore Croce Lv.1",
+		"summary": "Annaffia 4 zolle a croce + centro",
+	},
+	"irrigatore_qualita": {
+		"kind": "sprinkler",
+		"tier": 2,
+		"pattern": "3x3",
+		"label": "Irrigatore 3x3 Lv.2",
+		"summary": "Annaffia area 3x3 (8 + centro)",
+	},
+	"irrigatore_pro": {
+		"kind": "sprinkler",
+		"tier": 3,
+		"pattern": "5x5",
+		"label": "Irrigatore 5x5 Lv.3",
+		"summary": "Annaffia area 5x5 (24 + centro)",
+	},
+}
+
+
+static func get_structure_def(structure_id: String) -> Dictionary:
+	return STRUCTURE_DEFS.get(structure_id, {})
+
+
+static func is_sprinkler(structure_id: String) -> bool:
+	return str(get_structure_def(structure_id).get("kind", "")) == "sprinkler"
+
+
+static func is_glass_cloche(structure_id: String) -> bool:
+	return str(get_structure_def(structure_id).get("kind", "")) == "cloche"
+
+
+static func get_sprinkler_offsets(structure_id: String) -> Array[Vector2i]:
+	var pat: String = str(get_structure_def(structure_id).get("pattern", ""))
+	var out: Array[Vector2i] = []
+	if pat == "cross":
+		out = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	elif pat == "3x3":
+		for dy: int in range(-1, 2):
+			for dx: int in range(-1, 2):
+				out.append(Vector2i(dx, dy))
+	elif pat == "5x5":
+		for dy: int in range(-2, 3):
+			for dx: int in range(-2, 3):
+				out.append(Vector2i(dx, dy))
+	return out
+
 var width: int = 10
 var height: int = 14
 var config: Dictionary = {}
@@ -269,7 +364,7 @@ func apply_rake(x: int, y: int) -> Dictionary:
 	var cell := get_cell(x, y)
 	if not cell["crop"].is_empty():
 		return {"ok": false, "reason": "crop_present"}
-	if str(cell.get("structure", "")) == "irrigatore_base":
+	if is_sprinkler(str(cell.get("structure", ""))):
 		return {"ok": false, "reason": "structure_present"}
 	if int(cell["soil_state"]) != SoilState.VANGATO:
 		return {"ok": false, "reason": "needs_spade"}
@@ -316,15 +411,15 @@ func apply_compost(x: int, y: int, custom_delta: Dictionary = {}) -> Dictionary:
 
 
 func place_structure(x: int, y: int, structure_id: String) -> Dictionary:
-	## Places a 1x1 farm structure (telo_tnt, campana_vetro, irrigatore_base).
+	## Places a 1x1 farm structure (telo_tnt, glass cloches Lv.1-3, sprinklers Lv.1-3).
 	if not is_valid(x, y):
 		return {"ok": false, "reason": "out_of_bounds"}
-	if structure_id not in ["telo_tnt", "campana_vetro", "irrigatore_base"]:
+	if not STRUCTURE_DEFS.has(structure_id):
 		return {"ok": false, "reason": "unknown_structure"}
 	var cell := get_cell(x, y)
 	if not str(cell.get("structure", "")).is_empty():
 		return {"ok": false, "reason": "structure_present"}
-	if structure_id == "irrigatore_base":
+	if is_sprinkler(structure_id):
 		if not cell["crop"].is_empty():
 			return {"ok": false, "reason": "crop_present"}
 	else:
@@ -374,7 +469,7 @@ func plant_seed(x: int, y: int, crop_id: String) -> Dictionary:
 	var cell := get_cell(x, y)
 	if int(cell["soil_state"]) != SoilState.RASTRELLATO:
 		return {"ok": false, "reason": "needs_rake"}
-	if str(cell.get("structure", "")) == "irrigatore_base":
+	if is_sprinkler(str(cell.get("structure", ""))):
 		return {"ok": false, "reason": "structure_blocks_crop"}
 	if not cell["crop"].is_empty():
 		return {"ok": false, "reason": "crop_present"}
@@ -462,14 +557,9 @@ func evaluate_crop_thermal_status(crop_def: Dictionary, weather: Dictionary, str
 	var opt_min := float(temp_cfg.get("optimal_min", 12.0))
 	var opt_max := float(temp_cfg.get("optimal_max", 24.0))
 
-	var frost_shield: float = 0.0
-	var warmth_bonus: float = 0.0
-	if structure_id == "telo_tnt":
-		frost_shield = 4.5
-		warmth_bonus = 2.0
-	elif structure_id == "campana_vetro":
-		frost_shield = 9.0
-		warmth_bonus = 3.5
+	var sdef: Dictionary = get_structure_def(structure_id)
+	var frost_shield: float = float(sdef.get("frost_shield", 0.0))
+	var warmth_bonus: float = float(sdef.get("warmth_bonus", 0.0))
 
 	var eff_t_min: float = t_min + frost_shield
 	var eff_t_avg: float = t_avg + (warmth_bonus if t_avg < opt_min else 0.0)
@@ -509,32 +599,33 @@ func simulate_day_step(weather: Dictionary) -> Dictionary:
 		"sprinkler_watered": 0,
 	}
 
-	# 0. Automatic morning 3x3 irrigation from placed sprinklers (never waterlogs!)
+	# 0. Automatic morning irrigation from placed sprinklers (includes own tile; never waterlogs!)
 	var sprinkler_targets: Dictionary = {}
 	for scell: Dictionary in cells:
-		if str(scell.get("structure", "")) == "irrigatore_base":
+		var s_sid: String = str(scell.get("structure", ""))
+		if is_sprinkler(s_sid):
 			var sx: int = int(scell["x"])
 			var sy: int = int(scell["y"])
-			for dy: int in range(-1, 2):
-				for dx: int in range(-1, 2):
-					if dx == 0 and dy == 0:
-						continue
-					var nx: int = sx + dx
-					var ny: int = sy + dy
-					if is_valid(nx, ny):
-						sprinkler_targets[ny * width + nx] = true
+			for off: Vector2i in get_sprinkler_offsets(s_sid):
+				var nx: int = sx + off.x
+				var ny: int = sy + off.y
+				if is_valid(nx, ny):
+					sprinkler_targets[ny * width + nx] = true
 
 	for cell in cells:
+		var cell_sid: String = str(cell.get("structure", ""))
+		var cell_sdef: Dictionary = get_structure_def(cell_sid)
+		var evap_mult: float = float(cell_sdef.get("evap_mult", 1.0))
 		var m := float(cell["moisture"])
 		if w_type == "pioggia":
 			m = clampf(m + rain_add, 0.0, 100.0)
 		elif w_type == "neve":
 			m = clampf(m + 10.0, 0.0, 100.0)
 		else:
-			m = clampf(m - evap, 0.0, 100.0)
+			m = clampf(m - evap * evap_mult, 0.0, 100.0)
 
 		var cell_idx: int = int(cell["y"]) * width + int(cell["x"])
-		if sprinkler_targets.has(cell_idx) and int(cell["soil_state"]) != SoilState.INCOLTO:
+		if sprinkler_targets.has(cell_idx) and (int(cell["soil_state"]) != SoilState.INCOLTO or is_sprinkler(cell_sid)):
 			var target_m: float = minf(78.0, m + 55.0)
 			if target_m > m:
 				m = target_m
@@ -587,9 +678,9 @@ func simulate_day_step(weather: Dictionary) -> Dictionary:
 		var f_temp := float(thermal["f_temp"])
 		var thermal_status := str(thermal["status"])
 
-		# Check germination minimum on stage 0 seeds (telo_tnt / campana_vetro warm the seedbed!)
+		# Check germination minimum on stage 0 seeds (telo_tnt & glass cloches warm the seedbed!)
 		var germ_min := float(crop_def.get("temp", {}).get("germination_min", 5.0))
-		var eff_t_max: float = t_max + (4.0 if sid == "campana_vetro" else (2.0 if sid == "telo_tnt" else 0.0))
+		var eff_t_max: float = t_max + float(cell_sdef.get("germ_bonus", 0.0))
 		if float(crop["growth_days_acc"]) <= 0.01 and eff_t_max < germ_min and f_temp > 0.0:
 			f_temp = 0.0
 			thermal_status = "cold_dormant"
@@ -623,7 +714,7 @@ func simulate_day_step(weather: Dictionary) -> Dictionary:
 			continue
 
 		if not bool(crop.get("harvest_ready", false)):
-			var struct_speed: float = 1.20 if sid == "campana_vetro" else 1.0
+			var struct_speed: float = float(cell_sdef.get("growth_mult", 1.0))
 			var advance := 1.0 * f_temp * f_water * f_soil * struct_speed
 			crop["growth_days_acc"] = float(crop["growth_days_acc"]) + advance
 			if advance > 0.0:

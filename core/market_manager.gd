@@ -357,14 +357,38 @@ func get_seed_shop_catalog(crops_db: Dictionary) -> Array[Dictionary]:
 	})
 	list.append({
 		"item_id": "campana_vetro",
-		"name": "Campana Vetro (+9° / +20%)",
-		"price": 45,
+		"name": "Campana Vetro Lv.1 (+7° / +15%)",
+		"price": 38,
+		"seasons": ["primavera", "estate", "autunno", "inverno"],
+	})
+	list.append({
+		"item_id": "campana_rinforzata",
+		"name": "Campana Ferro Lv.2 (+11° / +25%)",
+		"price": 75,
+		"seasons": ["primavera", "estate", "autunno", "inverno"],
+	})
+	list.append({
+		"item_id": "serra_termica",
+		"name": "Serra Termica Lv.3 (+16° / +35%)",
+		"price": 140,
 		"seasons": ["primavera", "estate", "autunno", "inverno"],
 	})
 	list.append({
 		"item_id": "irrigatore_base",
-		"name": "Irrigatore Base (3x3 Auto)",
-		"price": 60,
+		"name": "Irrigatore Croce Lv.1 (4+1)",
+		"price": 45,
+		"seasons": ["primavera", "estate", "autunno", "inverno"],
+	})
+	list.append({
+		"item_id": "irrigatore_qualita",
+		"name": "Irrigatore 3x3 Lv.2 (8+1)",
+		"price": 95,
+		"seasons": ["primavera", "estate", "autunno", "inverno"],
+	})
+	list.append({
+		"item_id": "irrigatore_pro",
+		"name": "Irrigatore 5x5 Lv.3 (24+1)",
+		"price": 190,
 		"seasons": ["primavera", "estate", "autunno", "inverno"],
 	})
 	return list

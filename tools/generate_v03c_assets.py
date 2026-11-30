@@ -74,6 +74,11 @@ CH = {
     "r": (146, 36, 62, 255),
     "p": (206, 64, 96, 255),
     "P": (246, 132, 156, 255),
+    # Iridium / Royal Amethyst (Irrigatore Pro Lv.3)
+    "M": (62, 30, 88, 255),
+    "m": (118, 64, 168, 255),
+    "l": (176, 114, 224, 255),
+    "L": (228, 192, 252, 255),
 }
 
 
@@ -185,8 +190,34 @@ def make_structure_cloche():
     ], 16, 20)
 
 
-def make_structure_sprinkler():
-    # Iconic Stardew copper & iron 3x3 cross-nozzle sprinkler on stone collar!
+def make_structure_sprinkler_base():
+    # Lv.1 Cross Sprinkler (4 cardinal + center): compact iron/stone cross nozzle
+    return parse_grid([
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "......SSSS......",
+        "....SSTTTsSS....",
+        "...STTsTTstTS...",
+        "....SS.tt.SS....",
+        "......SttS......",
+        ".....SsttsS.....",
+        "....SsstttsS....",
+        "....SsstttsS....",
+        ".....SssssS.....",
+        "......SSSS......",
+        ".....hhhhhh.....",
+        "................",
+        "................",
+        "................",
+    ], 16, 20)
+
+
+def make_structure_sprinkler_quality():
+    # Lv.2 Quality Sprinkler (3x3): copper & iron 4-way Stardew sprinkler
     return parse_grid([
         "................",
         "................",
@@ -206,6 +237,32 @@ def make_structure_sprinkler():
         "....SssssssS....",
         ".....SSSSSS.....",
         "....hhhhhhhh....",
+        "................",
+        "................",
+    ], 16, 20)
+
+
+def make_structure_sprinkler_pro():
+    # Lv.3 Pro Sprinkler (5x5): gold & amethyst iridium-style turret sprinkler
+    return parse_grid([
+        "................",
+        "................",
+        "................",
+        "................",
+        "......OOOO......",
+        ".....OZYYyO.....",
+        "..MMMOYllYOMMM..",
+        ".MLllMOyyOMllLM.",
+        "..MMMOSyySOMMM..",
+        ".....OMllMO.....",
+        "....OMlLLlmO....",
+        "...OMllLLllmO...",
+        "..OYYmllllmYYO..",
+        "..OyyMmmmmMyyO..",
+        "...OOmmmmmmOO...",
+        "....OMMMMMMO....",
+        "....hhhhhhhh....",
+        "................",
         "................",
         "................",
     ], 16, 20)
@@ -297,8 +354,15 @@ def make_icon_tnt():
     ])
 
 
-def make_icon_cloche():
-    return parse_grid([
+def make_icon_cloche(tier: int = 1):
+    # tier 1 = warm wood rim, tier 2 = iron steel rim, tier 3 = royal gold thermal rim
+    if tier == 1:
+        r0, r1, r2 = "K", "U", "x"
+    elif tier == 2:
+        r0, r1, r2 = "S", "s", "T"
+    else:
+        r0, r1, r2 = "O", "y", "Y"
+    rows = [
         "......BBBB......",
         ".....BXCCbB.....",
         "......BbbB......",
@@ -311,28 +375,67 @@ def make_icon_cloche():
         ".BcccccccccccbB.",
         ".BcccccccccccbB.",
         ".BbccccccccbbbB.",
-        ".OYYYYYYYYYYYYO.",
-        ".OyyYYYYYYYYyyO.",
-        "..OOyyyyyyyyOO..",
+        f".{r0}{r2*12}{r0}.",
+        f".{r0}{r1}{r1}{r2*8}{r1}{r1}{r0}.",
+        f"..{r0}{r0}{r1*8}{r0}{r0}..",
         "................",
-    ])
+    ]
+    return parse_grid(rows)
 
 
-def make_icon_sprinkler():
+def make_icon_sprinkler(tier: int = 1):
+    if tier == 1:
+        return parse_grid([
+            "................",
+            "................",
+            "......SSSS......",
+            "....SSTTTsSS....",
+            "...STTsTTstTS...",
+            "....SS.tt.SS....",
+            "......SttS......",
+            ".....SsttsS.....",
+            "....SsstttsS....",
+            "....SsstttsS....",
+            ".....SssssS.....",
+            "......SSSS......",
+            "................",
+            "................",
+            "................",
+            "................",
+        ])
+    if tier == 2:
+        return parse_grid([
+            "................",
+            "......OOOO......",
+            ".....OZYYyO.....",
+            "..SSSOYyyYOSSS..",
+            ".STTTsOyyOsTTTS.",
+            "..SSS.SttS.SSS..",
+            "......STtS......",
+            ".....SSTtsS.....",
+            "....SstTTtsS....",
+            "...SstTTTTtsS...",
+            "...SssttttssS...",
+            "....SssssssS....",
+            ".....SSSSSS.....",
+            "................",
+            "................",
+            "................",
+        ])
     return parse_grid([
         "................",
         "......OOOO......",
         ".....OZYYyO.....",
-        "..SSSOYyyYOSSS..",
-        ".STTTsOyyOsTTTS.",
-        "..SSS.SttS.SSS..",
-        "......STtS......",
-        ".....SSTtsS.....",
-        "....SstTTtsS....",
-        "...SstTTTTtsS...",
-        "...SssttttssS...",
-        "....SssssssS....",
-        ".....SSSSSS.....",
+        "..MMMOYllYOMMM..",
+        ".MLllMOyyOMllLM.",
+        "..MMMOSyySOMMM..",
+        ".....OMllMO.....",
+        "....OMlLLlmO....",
+        "...OMllLLllmO...",
+        "..OYYmllllmYYO..",
+        "..OyyMmmmmMyyO..",
+        "...OOmmmmmmOO...",
+        "....OMMMMMMO....",
         "................",
         "................",
         "................",
@@ -340,38 +443,46 @@ def make_icon_sprinkler():
 
 
 def main() -> None:
-    # 1. structures_atlas.png (48x20 = 3 cols of 16x20)
-    aw, ah = 48, 20
+    # 1. structures_atlas.png (80x20 = 5 cols of 16x20)
+    aw, ah = 80, 20
     atlas = [(0, 0, 0, 0)] * (aw * ah)
-    structs = [make_structure_tnt(), make_structure_cloche(), make_structure_sprinkler()]
+    structs = [
+        make_structure_tnt(),
+        make_structure_cloche(),
+        make_structure_sprinkler_base(),
+        make_structure_sprinkler_quality(),
+        make_structure_sprinkler_pro(),
+    ]
     for idx, sp in enumerate(structs):
         stamp(atlas, aw, idx * 16, 0, sp, 16, 20)
     write_png(os.path.join(TILES_DIR, "structures_atlas.png"), aw, ah, atlas)
 
-    # 2. 6 UI icons (16x16)
+    # 2. 10 UI icons (16x16)
     icons = [
         ("icon_concime_n.png", make_npk_icon("n")),
         ("icon_concime_p.png", make_npk_icon("p")),
         ("icon_concime_k.png", make_npk_icon("k")),
         ("icon_telo_tnt.png", make_icon_tnt()),
-        ("icon_campana_vetro.png", make_icon_cloche()),
-        ("icon_irrigatore_base.png", make_icon_sprinkler()),
+        ("icon_campana_vetro.png", make_icon_cloche(1)),
+        ("icon_campana_rinforzata.png", make_icon_cloche(2)),
+        ("icon_serra_termica.png", make_icon_cloche(3)),
+        ("icon_irrigatore_base.png", make_icon_sprinkler(1)),
+        ("icon_irrigatore_qualita.png", make_icon_sprinkler(2)),
+        ("icon_irrigatore_pro.png", make_icon_sprinkler(3)),
     ]
     for fname, px in icons:
         write_png(os.path.join(UI_DIR, fname), 16, 16, px)
 
     # 3. 5x zoomed QA preview on warm parchment + soil swatch
-    sc = 5
-    gw, gh = 6 * 18 + 4, 44
+    sc = 4
+    gw, gh = len(icons) * 18 + 4, 44
     grid = [(242, 224, 186, 255)] * (gw * gh)
-    # Top row: 3 structures on dark moist soil swatch
     for idx, sp in enumerate(structs):
         ox = 4 + idx * 24
         for yy in range(16):
             for xx in range(16):
                 grid[(4 + yy) * gw + (ox + xx)] = (118, 78, 50, 255)
         stamp(grid, gw, ox, 2, sp, 16, 20)
-    # Bottom row: all 6 UI icons
     for idx, (_, px) in enumerate(icons):
         stamp(grid, gw, 2 + idx * 18, 25, px, 16, 16)
 
@@ -385,7 +496,7 @@ def main() -> None:
                 for sx in range(sc):
                     prev[off + sx] = col
     write_png(os.path.join(PREVIEW_DIR, "v03c_structures_preview.png"), pw, ph, prev)
-    print("Generated v0.3c Stardew structures_atlas.png and 6 UI icons!")
+    print("Generated v0.3c Stardew structures_atlas.png (5 cols) and 10 UI icons!")
 
 
 if __name__ == "__main__":
