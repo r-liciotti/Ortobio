@@ -51,6 +51,7 @@ func _run_all() -> void:
 	_test_time_weather_forecast_and_serialization(cfg)
 	_test_time_weather_atmosphere(cfg)
 	_test_game_state_and_save_round_trip(cfg, crops, items)
+	_test_progression_v03d(items)
 	_test_scene_manager()
 
 
@@ -321,6 +322,9 @@ func _test_game_state_and_save_round_trip(cfg: Dictionary, crops: Dictionary, it
 	var expected_tomorrow: Dictionary = gs.time_weather.get_tomorrow_weather_snapshot()
 	var expected_coins: int = gs.coins
 	var expected_energy: int = gs.energy
+	var expected_xp: int = gs.farmer_xp
+	var expected_lv: int = gs.farmer_level
+	var expected_sp: int = gs.skill_points
 	var expected_spade_dur: int = int(gs.inventory.get_slot("hotbar", 0).get("durability", -1))
 	var expected_cell: Dictionary = field.get_cell(2, 3).duplicate(true)
 
@@ -346,7 +350,7 @@ func _test_game_state_and_save_round_trip(cfg: Dictionary, crops: Dictionary, it
 	_assert(gs_loaded.coins == expected_coins, "Loaded coins match")
 	_assert(gs_loaded.energy == expected_energy, "Loaded energy matches")
 	_assert(gs_loaded.selected_hotbar_index == 2, "Loaded selected_hotbar_index matches")
-	_assert(gs_loaded.village_level == 2 and gs_loaded.farmer_xp == 85 and gs_loaded.farmer_level == 3 and gs_loaded.skill_points == 1, "Loaded progression matches")
+	_assert(gs_loaded.village_level == 2 and gs_loaded.farmer_xp == expected_xp and gs_loaded.farmer_level == expected_lv and gs_loaded.skill_points == expected_sp, "Loaded progression matches")
 
 	# Verify hotbar & backpack & tool durability & daily trackers
 	_assert(int(gs_loaded.inventory.get_slot("hotbar", 0).get("durability", -1)) == expected_spade_dur, "Loaded spade durability matches")
@@ -428,3 +432,49 @@ func _test_scene_manager() -> void:
 	_assert(not scm.go_to("unknown_screen"), "go_to unknown screen returns false")
 
 	scm.free()
+
+
+func _test_progression_v03d(items: Dictionary) -> void:
+	var gs: Node = GameStateScript.new()
+	gs.new_game()
+	_assert(gs.progression != null, "GameState initializes ProgressionManager")
+	_assert(gs.progression.orders.size() == 3, "Weekly order board initializes with 3 orders")
+
+	# XP & Skill Point spending + Lv.5 Talent unlock
+	var xp_res: Dictionary = gs.add_xp(1000)
+	_assert(bool(xp_res.get("leveled_up", false)) and gs.skill_points >= 5, "Adding 1000 XP grants at least 5 skill points")
+	var base_max_e: int = gs.max_energy
+	for i: int in range(5):
+		var sp: Dictionary = gs.spend_skill_point("resistenza")
+		_assert(bool(sp.get("ok", false)), "Spend skill point %d on resistenza" % (i + 1))
+	_assert(gs.progression.has_talent("resistenza"), "Resistenza Lv.5 unlocks Tempra Contadina talent")
+	_assert(gs.max_energy == base_max_e + 70, "Resistenza Lv.5 (+50 +20 talent) increases max_energy by +70")
+
+	# Almanac tracking + Order completion
+	gs.record_harvest("pomodoro", 7)
+	_assert(gs.progression.get_almanac_count("pomodoro") == 7, "Almanac tracks lifetime harvested tomatoes")
+	var first_ord: Dictionary = gs.progression.orders[0]
+	var ord_cid: String = str(first_ord["crop_id"])
+	var ord_qty: int = int(first_ord["qty"])
+	gs.inventory.add_item(ord_cid, ord_qty)
+	var coins_before: int = gs.coins
+	var ord_res: Dictionary = gs.complete_order(int(first_ord["id"]))
+	_assert(bool(ord_res.get("ok", false)), "Completing weekly order succeeds when player has required crops")
+	_assert(gs.coins == coins_before + int(first_ord["reward_coins"]), "Completing order awards reward coins")
+
+	# Village Lv.1 -> Lv.2 upgrade
+	gs.coins = 400
+	var v_up: Dictionary = gs.upgrade_village()
+	_assert(bool(v_up.get("ok", false)) and gs.village_level == 2 and gs.coins == 50, "Village upgrades to Lv.2 for 350 coins")
+
+	# Serialization round-trip
+	var snap: Dictionary = gs.to_dict()
+	var gs2: Node = GameStateScript.new()
+	gs2.from_dict(snap)
+	_assert(gs2.village_level == 2, "to_dict/from_dict preserves village_level 2")
+	_assert(gs2.progression.get_skill_level("resistenza") == 5, "to_dict/from_dict preserves skill levels")
+	_assert(gs2.progression.get_almanac_count("pomodoro") == 7, "to_dict/from_dict preserves almanac totals")
+	_assert(gs2.progression.completed_orders_count == 1, "to_dict/from_dict preserves completed orders count")
+
+	gs.free()
+	gs2.free()

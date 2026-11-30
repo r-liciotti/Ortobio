@@ -5,6 +5,7 @@ extends Control
 
 const BackpackPanelScript := preload("res://ui/backpack_panel.gd")
 const CreativeModalScript := preload("res://ui/creative_modal.gd")
+const JournalModalScript := preload("res://ui/journal_modal.gd")
 const WORLD_MAP_PATH := "res://assets/tiles/world_map.png"
 
 
@@ -314,6 +315,7 @@ var _top_bar: TopBar
 var _map_view: WorldMapView
 var _backpack_panel: BackpackPanelScript
 var _creative_modal: CreativeModalScript
+var _journal_modal: JournalModalScript
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _toast_timer: float = 0.0
@@ -343,8 +345,14 @@ func _build_layout() -> void:
 	_top_bar.set_screen_mode("map")
 	_top_bar.field_pressed.connect(func() -> void: SceneManager.go_to("field", true))
 	_top_bar.house_pressed.connect(func() -> void: SceneManager.go_to("house"))
+	_top_bar.journal_pressed.connect(func() -> void:
+		_backpack_panel.visible = false
+		_creative_modal.visible = false
+		_journal_modal.open_tab("almanac")
+	)
 	_top_bar.creative_pressed.connect(func() -> void:
 		_backpack_panel.visible = false
+		_journal_modal.visible = false
 		_creative_modal.open_modal()
 	)
 	root_vbox.add_child(_top_bar)
@@ -425,6 +433,15 @@ func _build_layout() -> void:
 	)
 	_creative_modal.reset_requested.connect(_on_backpack_reset_requested)
 	map_area.add_child(_creative_modal)
+
+	# Journal Modal (Abilita, Ordini, Almanacco, Borgo)
+	_journal_modal = JournalModalScript.new()
+	_journal_modal.state_updated.connect(func(msg: String) -> void:
+		_refresh_state()
+		if not msg.is_empty():
+			_show_toast(msg)
+	)
+	map_area.add_child(_journal_modal)
 
 	# Toast banner
 	_toast_panel = PanelContainer.new()

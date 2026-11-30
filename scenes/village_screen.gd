@@ -6,6 +6,7 @@ extends Control
 
 const BackpackPanelScript := preload("res://ui/backpack_panel.gd")
 const CreativeModalScript := preload("res://ui/creative_modal.gd")
+const JournalModalScript := preload("res://ui/journal_modal.gd")
 const MarketModalsScript := preload("res://ui/market_modals.gd")
 const Lighting25DScript := preload("res://core/lighting_25d.gd")
 const VILLAGE_ATLAS_PATH := "res://assets/tiles/village_atlas.png"
@@ -1118,6 +1119,7 @@ var _dialog_action_cb: Callable = Callable()
 var _market_modals: MarketModalsScript
 var _backpack_panel: BackpackPanelScript
 var _creative_modal: CreativeModalScript
+var _journal_modal: JournalModalScript
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _toast_timer: float = 0.0
@@ -1143,10 +1145,18 @@ func _build_layout() -> void:
 	_top_bar.set_screen_mode("map")
 	_top_bar.field_pressed.connect(func() -> void: SceneManager.go_to("field", true))
 	_top_bar.house_pressed.connect(func() -> void: SceneManager.go_to("house"))
+	_top_bar.journal_pressed.connect(func() -> void:
+		_dialog_panel.visible = false
+		_backpack_panel.visible = false
+		_market_modals.visible = false
+		_creative_modal.visible = false
+		_journal_modal.open_tab("orders")
+	)
 	_top_bar.creative_pressed.connect(func() -> void:
 		_dialog_panel.visible = false
 		_backpack_panel.visible = false
 		_market_modals.visible = false
+		_journal_modal.visible = false
 		_creative_modal.open_modal()
 	)
 	root_vbox.add_child(_top_bar)
@@ -1270,6 +1280,15 @@ func _build_layout() -> void:
 		_show_toast("Nuova partita avviata!")
 	)
 	area.add_child(_creative_modal)
+
+	# Journal Modal (Abilita, Ordini, Almanacco, Borgo)
+	_journal_modal = JournalModalScript.new()
+	_journal_modal.state_updated.connect(func(msg: String) -> void:
+		_refresh_state()
+		if not msg.is_empty():
+			_show_toast(msg)
+	)
+	area.add_child(_journal_modal)
 
 	# Toast banner
 	_toast_panel = PanelContainer.new()

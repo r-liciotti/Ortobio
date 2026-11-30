@@ -69,6 +69,7 @@ var weather_type: String = "sole"
 var show_npk_overlay: bool = false
 
 var farmer_pos: Vector2 = Vector2(4.5 * TILE_SIZE, 2.5 * TILE_SIZE)
+var farmer_speed_mult: float = 1.0
 var farmer_target: Vector2 = Vector2(4.5 * TILE_SIZE, 2.5 * TILE_SIZE)
 var farmer_facing_left: bool = false
 var _farmer_state: FarmerState = FarmerState.IDLE
@@ -450,7 +451,7 @@ func _process(delta: float) -> void:
 		var to_target := farmer_target - farmer_pos
 		var dist := to_target.length()
 		if dist > 1.2:
-			var step := minf(dist, FARMER_SPEED * delta)
+			var step := minf(dist, FARMER_SPEED * maxf(0.5, farmer_speed_mult) * delta)
 			farmer_pos += to_target.normalized() * step
 			if (_active_req.is_empty() or dist >= 10.0) and absf(to_target.x) > 0.5:
 				farmer_facing_left = (to_target.x < 0.0)

@@ -2,6 +2,7 @@ extends Node
 ## Autoload GameState: central persistent state for time/weather, fields, inventory, market, and progression.
 
 const MarketManagerScript := preload("res://core/market_manager.gd")
+const ProgressionManagerScript := preload("res://core/progression_manager.gd")
 
 signal state_changed
 signal day_advanced(summary: Dictionary)
@@ -15,6 +16,7 @@ var fields: Dictionary = {}
 var active_field_id: String = "field_1"
 var inventory: InventoryManager
 var market: MarketManagerScript
+var progression: ProgressionManagerScript
 
 var coins: int = 150
 var energy: int = 100
@@ -87,6 +89,9 @@ func new_game() -> void:
 	inventory = InventoryManager.new(items_db)
 	inventory.setup_starter_inventory()
 	market = MarketManagerScript.new()
+	progression = ProgressionManagerScript.new()
+	progression.ensure_weekly_orders(time_weather.get_total_day_number(), items_db, village_level)
+	_sync_progression_mirrors()
 	state_changed.emit()
 
 
@@ -127,6 +132,83 @@ func record_harvest(crop_id: String, qty: int) -> void:
 	if crop_id.is_empty() or qty <= 0:
 		return
 	day_harvested[crop_id] = int(day_harvested.get(crop_id, 0)) + qty
+	if progression != null:
+		progression.record_almanac_harvest(crop_id, qty)
+		add_xp(qty * 4)
+
+
+func _sync_progression_mirrors() -> void:
+	if progression == null:
+		return
+	farmer_xp = progression.xp
+	farmer_level = progression.level
+	skill_points = progression.skill_points
+	var base_e: int = maxi(1, int(balance_config.get("energy", {}).get("max_energy", 100)))
+	max_energy = base_e + progression.get_max_energy_bonus()
+	energy = clampi(energy, 0, max_energy)
+
+
+func add_xp(amount: int) -> Dictionary:
+	if progression == null:
+		progression = ProgressionManagerScript.new()
+	var res: Dictionary = progression.add_xp(amount)
+	_sync_progression_mirrors()
+	state_changed.emit()
+	return res
+
+
+func spend_skill_point(skill_id: String) -> Dictionary:
+	if progression == null:
+		progression = ProgressionManagerScript.new()
+	var prev_max_e: int = max_energy
+	var res: Dictionary = progression.spend_skill_point(skill_id)
+	if bool(res.get("ok", false)):
+		_sync_progression_mirrors()
+		if max_energy > prev_max_e:
+			energy = mini(max_energy, energy + (max_energy - prev_max_e))
+		var field: GridSimulation = get_active_field()
+		if field != null:
+			sync_state_to_field(field)
+		state_changed.emit()
+	return res
+
+
+func complete_order(order_id: int) -> Dictionary:
+	if progression == null or inventory == null:
+		return {"ok": false, "reason": "not_ready"}
+	var res: Dictionary = progression.complete_order(order_id, inventory)
+	if bool(res.get("ok", false)):
+		var r_coins: int = int(res.get("reward_coins", 0))
+		coins += r_coins
+		record_coins_delta(r_coins)
+		_sync_progression_mirrors()
+		var field: GridSimulation = get_active_field()
+		if field != null:
+			sync_state_to_field(field)
+		var save_mgr: Node = _get_save_manager()
+		if save_mgr != null:
+			save_mgr.call("save_game", self)
+		state_changed.emit()
+	return res
+
+
+func upgrade_village() -> Dictionary:
+	if village_level >= 2:
+		return {"ok": false, "reason": "max_level"}
+	var cost: int = ProgressionManagerScript.VILLAGE_LV2_COST
+	if coins < cost:
+		return {"ok": false, "reason": "no_coins", "cost": cost}
+	coins -= cost
+	record_coins_delta(-cost)
+	village_level = 2
+	var field: GridSimulation = get_active_field()
+	if field != null:
+		sync_state_to_field(field)
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null:
+		save_mgr.call("save_game", self)
+	state_changed.emit()
+	return {"ok": true, "village_level": village_level, "cost": cost}
 
 
 func record_coins_delta(delta: int) -> void:
@@ -167,13 +249,18 @@ func advance_day(auto_save: bool = true) -> Dictionary:
 		inventory = InventoryManager.new(items_db)
 	if market == null:
 		market = MarketManagerScript.new()
+	if progression == null:
+		progression = ProgressionManagerScript.new()
 
 	var stall_res: Dictionary = market.simulate_end_of_day_sales(items_db, inventory)
-	var stall_earned: int = int(stall_res.get("stall_earned", 0))
+	var raw_stall_earned: int = int(stall_res.get("stall_earned", 0))
+	var comm_mult: float = progression.get_sell_price_multiplier() * (1.15 if village_level >= 2 else 1.0)
+	var stall_earned: int = int(round(float(raw_stall_earned) * comm_mult)) if raw_stall_earned > 0 else 0
 	var stall_sold: int = int(stall_res.get("stall_sold", 0))
 	if stall_earned > 0:
 		coins += stall_earned
 		record_coins_delta(stall_earned)
+		add_xp(maxi(2, stall_sold * 2))
 
 	var prev_date: Dictionary = {
 		"year": time_weather.year,
@@ -196,12 +283,13 @@ func advance_day(auto_save: bool = true) -> Dictionary:
 	var total_withered: int = 0
 	var field_summaries: Dictionary = {}
 
+	var growth_mult: float = progression.get_growth_speed_multiplier() if progression != null else 1.0
 	for key: Variant in fields.keys():
 		var raw_field: Variant = fields[key]
 		if raw_field is GridSimulation:
 			var field: GridSimulation = raw_field
 			sync_state_to_field(field)
-			var f_sum: Dictionary = field.simulate_day_step(weather)
+			var f_sum: Dictionary = field.simulate_day_step(weather, growth_mult)
 			field_summaries[str(key)] = f_sum
 			total_grown += int(f_sum.get("crops_grown", 0))
 			total_ready += int(f_sum.get("crops_ready", 0))
@@ -209,6 +297,8 @@ func advance_day(auto_save: bool = true) -> Dictionary:
 			total_withered += int(f_sum.get("crops_withered", 0))
 
 	var freshness: Dictionary = inventory.tick_freshness()
+	if progression != null:
+		progression.tick_orders_day(time_weather.get_total_day_number(), items_db, village_level)
 
 	day_harvested.clear()
 	day_sold_coins = 0
@@ -249,6 +339,10 @@ func advance_day(auto_save: bool = true) -> Dictionary:
 
 
 func to_dict() -> Dictionary:
+	if progression != null:
+		progression.xp = farmer_xp
+		progression.level = farmer_level
+		progression.skill_points = skill_points
 	var fields_data: Dictionary = {}
 	for key: Variant in fields.keys():
 		var raw_field: Variant = fields[key]
@@ -273,6 +367,7 @@ func to_dict() -> Dictionary:
 		"time_weather": time_weather.to_dict() if time_weather != null else {},
 		"inventory": inventory.to_dict() if inventory != null else {},
 		"market": market.to_dict() if market != null else {},
+		"progression": progression.to_dict() if progression != null else {},
 		"fields": fields_data,
 	}
 
@@ -325,6 +420,17 @@ func from_dict(data: Dictionary) -> void:
 	var raw_mkt: Variant = data.get("market", {})
 	if raw_mkt is Dictionary and not (raw_mkt as Dictionary).is_empty():
 		market.from_dict(raw_mkt as Dictionary)
+
+	progression = ProgressionManagerScript.new()
+	var raw_prog: Variant = data.get("progression", {})
+	if raw_prog is Dictionary and not (raw_prog as Dictionary).is_empty():
+		progression.from_dict(raw_prog as Dictionary)
+	else:
+		progression.xp = farmer_xp
+		progression.level = farmer_level
+		progression.skill_points = skill_points
+	progression.ensure_weekly_orders(time_weather.get_total_day_number(), items_db, village_level)
+	_sync_progression_mirrors()
 
 	fields.clear()
 	var raw_fields: Variant = data.get("fields", {})

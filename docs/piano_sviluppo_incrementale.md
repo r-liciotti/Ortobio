@@ -5,8 +5,8 @@ Seguendo le best practice di produzione indie per farming sim in **Godot 4**, di
 ```mermaid
 flowchart LR
     F0["Fase 0 (Fatta ✅)<br/>Prototipo Campo<br/>v0.1 · v0.2a"] --> F1["Fase 1 (Fatta ✅)<br/>Fondamenta Godot 4<br/>v0.2b"]
-    F1 --> F2["Fase 2 (In Corso)<br/>Vertical Slice<br/>v0.3a – v0.3d"]
-    F2 --> F3["Fase 3 — Alpha<br/>Espansione Contenuti<br/>v0.4a – v0.4d"]
+    F1 --> F2["Fase 2 (Fatta ✅)<br/>Vertical Slice<br/>v0.3a – v0.3d"]
+    F2 --> F3["Fase 3 — Alpha (Prossima)<br/>Espansione Contenuti<br/>v0.4a – v0.4d"]
     F3 --> F4["Fase 4 — Beta & Polish<br/>Atmosfera, UI & Android<br/>v0.5"]
 ```
 
@@ -49,7 +49,7 @@ flowchart LR
 - Modalità `Costruisci` sul Campo (già salvata da `SaveManager`): **Telo TNT**, **Campana di Vetro** (protezione gelo + velocità) e **Irrigatore Base (`3×3`)**.
 - **Concimi semplici per `N-P-K`** (*Concime Foglie `N`*, *Concime Radici `P`*, *Concime Frutti / Cenere `K`*).
 
-### `v0.3d` — Build del Contadino, Villaggio `Lv. 1 → Lv. 2`, Bacheca Ordini & Almanacco v1
+### `v0.3d` ✅ — Build del Contadino, Villaggio `Lv. 1 → Lv. 2`, Bacheca Ordini & Almanacco v1
 - **XP & Punti Abilità** spendibili nelle **6 caratteristiche** (*Agilità*, *Destrezza*, *Resistenza*, *Agronomia*, *Selezione Semi*, *Commercio & Fattoria*) con **Talenti Lv. 5**.
 - **Villaggio `Lv. 1 → Lv. 2`** (investimento in monete che apre **Bottega Agronomo** per Sonda/Telo TNT, **Fabbro Ferro**, **Falegname** e amplia la domanda del mercato; `0 NPC` fino al Lv. 3).
 - **Bacheca Ordini settimanali** (zero penalità se scadono) e **Almanacco v1** (schede colture, meteo oggi/domani, collezione).

@@ -565,7 +565,7 @@ func evaluate_crop_thermal_status(crop_def: Dictionary, weather: Dictionary, str
 	return {"f_temp": 0.5, "status": "suboptimal", "label": "Sub-ottimale (Lenta)"}
 
 
-func simulate_day_step(weather: Dictionary) -> Dictionary:
+func simulate_day_step(weather: Dictionary, growth_bonus_mult: float = 1.0) -> Dictionary:
 	## Advances soil moisture and all planted crops by 1 full day.
 	energy = max_energy
 	var soil_cfg: Dictionary = config.get("soil", {})
@@ -708,7 +708,7 @@ func simulate_day_step(weather: Dictionary) -> Dictionary:
 
 		if not bool(crop.get("harvest_ready", false)):
 			var struct_speed: float = float(cell_sdef.get("growth_mult", 1.0))
-			var advance := 1.0 * f_temp * f_water * f_soil * struct_speed
+			var advance := 1.0 * f_temp * f_water * f_soil * struct_speed * maxf(0.1, growth_bonus_mult)
 			crop["growth_days_acc"] = float(crop["growth_days_acc"]) + advance
 			if advance > 0.0:
 				summary["crops_grown"] += 1

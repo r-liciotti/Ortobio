@@ -46,6 +46,10 @@ func get_season_id() -> String:
 	return str(seasons[season_index % seasons.size()])
 
 
+func get_total_day_number() -> int:
+	return maxi(1, (year - 1) * seasons.size() * days_per_season + season_index * days_per_season + day_in_season)
+
+
 func get_season_short() -> String:
 	match get_season_id():
 		"primavera": return "Prim."

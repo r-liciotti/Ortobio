@@ -4,6 +4,7 @@ extends Control
 
 const BackpackPanelScript := preload("res://ui/backpack_panel.gd")
 const CreativeModalScript := preload("res://ui/creative_modal.gd")
+const JournalModalScript := preload("res://ui/journal_modal.gd")
 const EveningSummaryPanelScript := preload("res://ui/evening_summary_panel.gd")
 const Lighting25DScript := preload("res://core/lighting_25d.gd")
 const TILE_SIZE := 16.0
@@ -26,6 +27,7 @@ var _light_time: float = 0.0
 var _inspector: TileInspector
 var _backpack_panel: BackpackPanelScript
 var _creative_modal: CreativeModalScript
+var _journal_modal: JournalModalScript
 var _summary_panel: EveningSummaryPanelScript
 var _tractor_modal: ColorRect
 var _tool_dock: ToolDock
@@ -142,10 +144,18 @@ func _build_layout() -> void:
 		_play_sfx("tap", 1.05)
 		SceneManager.go_to("map")
 	)
+	_top_bar.journal_pressed.connect(func() -> void:
+		_play_sfx("tap", 1.05)
+		_set_inspector_visible(false)
+		_set_backpack_visible(false)
+		_creative_modal.visible = false
+		_journal_modal.open_tab("skills")
+	)
 	_top_bar.creative_pressed.connect(func() -> void:
 		_play_sfx("tap", 1.05)
 		_set_inspector_visible(false)
 		_set_backpack_visible(false)
+		_journal_modal.visible = false
 		_creative_modal.open_modal()
 	)
 	root_vbox.add_child(_top_bar)
@@ -248,6 +258,16 @@ func _build_layout() -> void:
 	_creative_modal.sleep_requested.connect(_on_sleep_pressed)
 	_creative_modal.reset_requested.connect(_on_backpack_reset_requested)
 	_field_area.add_child(_creative_modal)
+
+	# Journal Modal (Abilita, Ordini, Almanacco, Borgo)
+	_journal_modal = JournalModalScript.new()
+	_journal_modal.state_updated.connect(func(msg: String) -> void:
+		_play_sfx("tap", 1.1)
+		_sync_all_ui()
+		if not msg.is_empty():
+			_show_toast(msg)
+	)
+	_field_area.add_child(_journal_modal)
 
 	# Toast Banner inside field area (top-centered, above modals so feedback is always visible)
 	_toast_panel = PanelContainer.new()
@@ -675,6 +695,8 @@ func _on_farmer_action_impact(req: Dictionary) -> void:
 				var crop_id: String = str(h_res.get("crop_id", ""))
 				var cname: String = str(h_res.get("crop_name", crop_id))
 				var qty: int = int(h_res.get("yield", 1))
+				if GameState.progression != null and randf() < GameState.progression.get_bonus_harvest_chance():
+					qty += 1
 				var added: int = GameState.inventory.add_item(crop_id, qty)
 				if added > 0:
 					GameState.record_harvest(crop_id, added)
@@ -810,11 +832,16 @@ func _on_farmer_action_impact(req: Dictionary) -> void:
 	GameState.sync_field_resources_to_state(simulation)
 
 	if bool(res.get("ok", false)):
+		var xp_res: Dictionary = GameState.add_xp(2)
+		if bool(xp_res.get("leveled_up", false)):
+			_show_toast("Livello %d raggiunto! Apri il Diario per spendere il Punto Abilita!" % int(xp_res["level"]))
 		if is_tool_action:
-			var dmg: Dictionary = GameState.inventory.damage_tool_in_slot("hotbar", slot_idx, 1)
-			if bool(dmg.get("broken", false)):
-				_field_renderer.clear_action_queue()
-				_show_toast("Attrezzo rotto! Riparalo nello Zaino.")
+			var skip_wear: float = GameState.progression.get_tool_wear_skip_chance() if GameState.progression != null else 0.0
+			if randf() >= skip_wear:
+				var dmg: Dictionary = GameState.inventory.damage_tool_in_slot("hotbar", slot_idx, 1)
+				if bool(dmg.get("broken", false)):
+					_field_renderer.clear_action_queue()
+					_show_toast("Attrezzo rotto! Riparalo nello Zaino.")
 		elif is_consumable_action:
 			GameState.inventory.consume_from_slot("hotbar", slot_idx, 1)
 			if GameState.inventory.get_slot("hotbar", slot_idx).is_empty():
@@ -939,6 +966,8 @@ func _sync_all_ui() -> void:
 			ready_count += 1
 	_tool_dock.update_ready_count(ready_count)
 	_tool_dock.refresh_hotbar(GameState.inventory, GameState.selected_hotbar_index)
+	if GameState.progression != null:
+		_field_renderer.farmer_speed_mult = GameState.progression.get_walk_speed_multiplier()
 	_field_renderer.weather_type = time_weather.weather_type
 	_field_renderer.modulate = time_weather.get_daylight_modulate()
 	_field_renderer.queue_redraw()

@@ -320,6 +320,26 @@ func get_total_item_count(item_id: String) -> int:
 	return total
 
 
+func remove_item(item_id: String, qty: int) -> int:
+	if item_id.is_empty() or qty <= 0:
+		return 0
+	var remaining: int = qty
+	for cname: String in ["backpack", "hotbar"]:
+		var arr: Array[Dictionary] = _get_container_array(cname)
+		for i: int in range(arr.size()):
+			if remaining <= 0:
+				break
+			var slot: Dictionary = arr[i]
+			if slot.is_empty() or str(slot.get("item_id", "")) != item_id:
+				continue
+			var cur: int = int(slot.get("qty", 0))
+			var take: int = mini(cur, remaining)
+			if take > 0:
+				consume_from_slot(cname, i, take)
+				remaining -= take
+	return qty - remaining
+
+
 func _normalize_slot(raw: Variant) -> Dictionary:
 	if not (raw is Dictionary):
 		return {}

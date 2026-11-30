@@ -91,6 +91,13 @@ func _build_shell() -> void:
 			GameState.sync_state_to_field(field)
 		state_updated.emit("Energia ricaricata al massimo!")
 	))
+	tools_grid.add_child(_make_btn("+100 XP", "green", func() -> void:
+		var xp_r: Dictionary = GameState.add_xp(100)
+		var msg: String = "+100 XP!"
+		if bool(xp_r.get("leveled_up", false)):
+			msg += " Livello %d (+%d Punti Abilita)!" % [int(xp_r["level"]), int(xp_r["points_gained"])]
+		state_updated.emit(msg)
+	))
 	tools_grid.add_child(_make_btn("Ora +", "parchment", func() -> void:
 		if GameState.time_weather != null:
 			var lbl: String = GameState.time_weather.cycle_time_of_day_for_test()

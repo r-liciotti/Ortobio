@@ -7,6 +7,7 @@ extends PanelContainer
 signal map_pressed
 signal field_pressed
 signal house_pressed
+signal journal_pressed
 signal creative_pressed
 
 var _season_label: Label
@@ -21,6 +22,7 @@ var _energy_label: Label
 var _map_btn: Button
 var _field_btn: Button
 var _house_btn: Button
+var _journal_btn: Button
 var _creative_btn: Button
 
 
@@ -151,6 +153,11 @@ func _build_ui() -> void:
 	_house_btn.visible = false
 	row2.add_child(_house_btn)
 
+	_journal_btn = _make_compact_button("Diario", "parchment")
+	_journal_btn.tooltip_text = "Apri Diario: Abilita, Bacheca Ordini, Almanacco e Borgo"
+	_journal_btn.pressed.connect(func() -> void: journal_pressed.emit())
+	row2.add_child(_journal_btn)
+
 	_creative_btn = _make_compact_button("Creativa", "gold")
 	_creative_btn.tooltip_text = "Menu provvisorio di test: ottieni oggetti, semi e strumenti"
 	_creative_btn.pressed.connect(func() -> void: creative_pressed.emit())
@@ -199,6 +206,9 @@ func update_state(tw: TimeWeatherManager, sim: GridSimulation, coins_val: int = 
 	var resolved_coins: int = coins_val if coins_val >= 0 else (sim.coins if sim != null else 0)
 	var resolved_energy: int = energy_val if energy_val >= 0 else (sim.energy if sim != null else 0)
 	var resolved_max_energy: int = max_energy_val if max_energy_val > 0 else (sim.max_energy if sim != null else 100)
+
+	if _journal_btn != null:
+		_journal_btn.text = "Diario*" if GameState.skill_points > 0 else "Diario"
 
 	_coins_label.text = "%d" % resolved_coins
 	if not location_override.is_empty():
