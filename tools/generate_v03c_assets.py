@@ -354,33 +354,26 @@ def make_icon_tnt():
     ])
 
 
-def make_icon_cloche(tier: int = 1):
-    # tier 1 = warm wood rim, tier 2 = iron steel rim, tier 3 = royal gold thermal rim
-    if tier == 1:
-        r0, r1, r2 = "K", "U", "x"
-    elif tier == 2:
-        r0, r1, r2 = "S", "s", "T"
-    else:
-        r0, r1, r2 = "O", "y", "Y"
-    rows = [
-        "......BBBB......",
-        ".....BXCCbB.....",
-        "......BbbB......",
-        "....BBCccbBB....",
-        "...BCXcccccbB...",
-        "..BCXcccccccbB..",
-        "..BCccccccccbB..",
-        ".BCccccccccccbB.",
-        ".BCccccccccccbB.",
-        ".BcccccccccccbB.",
-        ".BcccccccccccbB.",
+def make_icon_cloche_light():
+    # Lv.3 Campana Luce: glass cloche with golden brass frame + warm glowing grow-light bulb inside!
+    return parse_grid([
+        "......OOOO......",
+        ".....OZYYyO.....",
+        "......OyyO......",
+        "....BBCZZbBB....",
+        "...BCXZZZZcbB...",
+        "..BCXZZYYZZcbB..",
+        "..BCcZYYYYZcbB..",
+        ".BCccZZYYZZccbB.",
+        ".BCcccZZZZcccbB.",
+        ".BccccccccccccB.",
+        ".BccccccccccccB.",
         ".BbccccccccbbbB.",
-        f".{r0}{r2*12}{r0}.",
-        f".{r0}{r1}{r1}{r2*8}{r1}{r1}{r0}.",
-        f"..{r0}{r0}{r1*8}{r0}{r0}..",
+        ".OYYYYYYYYYYYYO.",
+        ".OyyYYYYYYYYyyO.",
+        "..OOyyyyyyyyOO..",
         "................",
-    ]
-    return parse_grid(rows)
+    ])
 
 
 def make_icon_sprinkler(tier: int = 1):
@@ -457,15 +450,31 @@ def main() -> None:
         stamp(atlas, aw, idx * 16, 0, sp, 16, 20)
     write_png(os.path.join(TILES_DIR, "structures_atlas.png"), aw, ah, atlas)
 
-    # 2. 10 UI icons (16x16)
+    # 2. 9 UI icons (16x16)
     icons = [
         ("icon_concime_n.png", make_npk_icon("n")),
         ("icon_concime_p.png", make_npk_icon("p")),
         ("icon_concime_k.png", make_npk_icon("k")),
         ("icon_telo_tnt.png", make_icon_tnt()),
-        ("icon_campana_vetro.png", make_icon_cloche(1)),
-        ("icon_campana_rinforzata.png", make_icon_cloche(2)),
-        ("icon_serra_termica.png", make_icon_cloche(3)),
+        ("icon_campana_vetro.png", parse_grid([
+            "......BBBB......",
+            ".....BXCCbB.....",
+            "......BbbB......",
+            "....BBCccbBB....",
+            "...BCXcccccbB...",
+            "..BCXcccccccbB..",
+            "..BCccccccccbB..",
+            ".BCccccccccccbB.",
+            ".BCccccccccccbB.",
+            ".BcccccccccccbB.",
+            ".BcccccccccccbB.",
+            ".BbccccccccbbbB.",
+            ".KxxxxxxxxxxxxK.",
+            ".KUUxxxxxxxxUUK.",
+            "..KKUUUUUUUUKK..",
+            "................",
+        ])),
+        ("icon_campana_luce.png", make_icon_cloche_light()),
         ("icon_irrigatore_base.png", make_icon_sprinkler(1)),
         ("icon_irrigatore_qualita.png", make_icon_sprinkler(2)),
         ("icon_irrigatore_pro.png", make_icon_sprinkler(3)),

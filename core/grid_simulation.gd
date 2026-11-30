@@ -10,47 +10,40 @@ enum SoilState {
 
 const STRUCTURE_DEFS: Dictionary = {
 	"telo_tnt": {
-		"kind": "fleece",
-		"label": "Telo TNT",
-		"summary": "Scudo gelo +4.5°C",
-		"frost_shield": 4.5,
+		"kind": "cover",
+		"tier": 1,
+		"label": "Telo TNT Lv.1",
+		"summary": "+5°C gelo, -10% evap. (si unisce)",
+		"frost_shield": 5.0,
 		"warmth_bonus": 2.0,
 		"germ_bonus": 2.0,
 		"growth_mult": 1.0,
 		"evap_mult": 0.90,
+		"night_growth": false,
 	},
 	"campana_vetro": {
-		"kind": "cloche",
-		"tier": 1,
-		"label": "Campana Vetro Lv.1",
-		"summary": "+7°C gelo, +15% crescita",
-		"frost_shield": 7.0,
-		"warmth_bonus": 3.0,
-		"germ_bonus": 3.5,
-		"growth_mult": 1.15,
-		"evap_mult": 0.90,
-	},
-	"campana_rinforzata": {
-		"kind": "cloche",
+		"kind": "cover",
 		"tier": 2,
-		"label": "Campana Ferro Lv.2",
-		"summary": "+11°C gelo, +25% crescita, -25% evap.",
-		"frost_shield": 11.0,
-		"warmth_bonus": 4.5,
-		"germ_bonus": 5.0,
-		"growth_mult": 1.25,
+		"label": "Campana Vetro Lv.2",
+		"summary": "+10°C gelo, +20% crescita, -25% evap.",
+		"frost_shield": 10.0,
+		"warmth_bonus": 4.0,
+		"germ_bonus": 4.5,
+		"growth_mult": 1.20,
 		"evap_mult": 0.75,
+		"night_growth": false,
 	},
-	"serra_termica": {
-		"kind": "cloche",
+	"campana_luce": {
+		"kind": "cover",
 		"tier": 3,
-		"label": "Serra Termica Lv.3",
-		"summary": "+16°C gelo, +35% crescita, -50% evap.",
+		"label": "Campana Luce Lv.3",
+		"summary": "+16°C gelo, luce notturna (+55% crescita), -50% evap.",
 		"frost_shield": 16.0,
 		"warmth_bonus": 6.5,
 		"germ_bonus": 7.0,
-		"growth_mult": 1.35,
+		"growth_mult": 1.55,
 		"evap_mult": 0.50,
+		"night_growth": true,
 	},
 	"irrigatore_base": {
 		"kind": "sprinkler",
@@ -84,8 +77,8 @@ static func is_sprinkler(structure_id: String) -> bool:
 	return str(get_structure_def(structure_id).get("kind", "")) == "sprinkler"
 
 
-static func is_glass_cloche(structure_id: String) -> bool:
-	return str(get_structure_def(structure_id).get("kind", "")) == "cloche"
+static func is_modular_cover(structure_id: String) -> bool:
+	return str(get_structure_def(structure_id).get("kind", "")) == "cover"
 
 
 static func get_sprinkler_offsets(structure_id: String) -> Array[Vector2i]:

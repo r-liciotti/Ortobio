@@ -78,7 +78,7 @@
     },
     {
       "id": "telo_tnt",
-      "name": "Telo TNT",
+      "name": "Telo TNT Lv.1",
       "category": "structure",
       "stackable": true,
       "tool_action": "build",
@@ -87,7 +87,7 @@
     },
     {
       "id": "campana_vetro",
-      "name": "Campana Vetro Lv.1",
+      "name": "Campana Vetro Lv.2",
       "category": "structure",
       "stackable": true,
       "tool_action": "build",
@@ -95,22 +95,13 @@
       "icon": "res://assets/ui/icon_campana_vetro.png"
     },
     {
-      "id": "campana_rinforzata",
-      "name": "Campana Ferro Lv.2",
+      "id": "campana_luce",
+      "name": "Campana Luce Lv.3",
       "category": "structure",
       "stackable": true,
       "tool_action": "build",
-      "structure_id": "campana_rinforzata",
-      "icon": "res://assets/ui/icon_campana_rinforzata.png"
-    },
-    {
-      "id": "serra_termica",
-      "name": "Serra Termica Lv.3",
-      "category": "structure",
-      "stackable": true,
-      "tool_action": "build",
-      "structure_id": "serra_termica",
-      "icon": "res://assets/ui/icon_serra_termica.png"
+      "structure_id": "campana_luce",
+      "icon": "res://assets/ui/icon_campana_luce.png"
     },
     {
       "id": "irrigatore_base",

@@ -351,26 +351,20 @@ func get_seed_shop_catalog(crops_db: Dictionary) -> Array[Dictionary]:
 	})
 	list.append({
 		"item_id": "telo_tnt",
-		"name": "Telo TNT (Anti-Gelo +4.5°)",
+		"name": "Telo TNT Lv.1 (+5° Gelo)",
 		"price": 22,
 		"seasons": ["primavera", "estate", "autunno", "inverno"],
 	})
 	list.append({
 		"item_id": "campana_vetro",
-		"name": "Campana Vetro Lv.1 (+7° / +15%)",
-		"price": 38,
+		"name": "Campana Vetro Lv.2 (+10° / +20%)",
+		"price": 60,
 		"seasons": ["primavera", "estate", "autunno", "inverno"],
 	})
 	list.append({
-		"item_id": "campana_rinforzata",
-		"name": "Campana Ferro Lv.2 (+11° / +25%)",
-		"price": 75,
-		"seasons": ["primavera", "estate", "autunno", "inverno"],
-	})
-	list.append({
-		"item_id": "serra_termica",
-		"name": "Serra Termica Lv.3 (+16° / +35%)",
-		"price": 140,
+		"item_id": "campana_luce",
+		"name": "Campana Luce Lv.3 (Notturna +55%)",
+		"price": 135,
 		"seasons": ["primavera", "estate", "autunno", "inverno"],
 	})
 	list.append({

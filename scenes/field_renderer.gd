@@ -807,10 +807,10 @@ func _draw() -> void:
 					var crop_dst := Rect2(x * TILE_SIZE, y * TILE_SIZE + CROP_Y_OFFSET, TILE_SIZE, CROP_H)
 					draw_texture_rect_region(crops_tex, crop_dst, crop_src)
 
-			# Draw v0.3c 1x1 Structure (modular auto-connecting glass cloches, TNT fleece, or tiered sprinklers)
+			# Draw v0.3c 1x1 Structure (modular auto-connecting covers Lv.1-3 or tiered sprinklers Lv.1-3)
 			if not sid.is_empty():
-				if GridSimulation.is_glass_cloche(sid):
-					_draw_modular_cloche(x, y, sid)
+				if GridSimulation.is_modular_cover(sid):
+					_draw_modular_cover(x, y, sid)
 				elif structures_tex != null and STRUCTURE_COLS.has(sid):
 					var s_col: int = int(STRUCTURE_COLS[sid])
 					var s_src := Rect2(s_col * TILE_SIZE, 0.0, TILE_SIZE, CROP_H)
@@ -1149,51 +1149,89 @@ func _draw_country_road() -> void:
 		draw_circle(sm["pos"] as Vector2, float(sm["radius"]), Color(0.92, 0.92, 0.94, alpha))
 
 
-func _has_same_cloche(gx: int, gy: int, sid: String) -> bool:
+func _has_same_cover(gx: int, gy: int, sid: String) -> bool:
 	if simulation == null or not simulation.is_valid(gx, gy):
 		return false
 	return str(simulation.get_cell(gx, gy).get("structure", "")) == sid
 
 
-func _draw_modular_cloche(gx: int, gy: int, sid: String) -> void:
-	var has_n: bool = _has_same_cloche(gx, gy - 1, sid)
-	var has_s: bool = _has_same_cloche(gx, gy + 1, sid)
-	var has_w: bool = _has_same_cloche(gx - 1, gy, sid)
-	var has_e: bool = _has_same_cloche(gx + 1, gy, sid)
-
-	# Tier-specific Stardew frame & glass palette
-	var frame_dark := Color(0.36, 0.22, 0.12)
-	var frame_mid := Color(0.76, 0.54, 0.32)
-	var frame_hi := Color(0.90, 0.72, 0.48)
-	var glass_tint := Color(0.52, 0.82, 0.94, 0.40)
-	if sid == "campana_rinforzata":
-		frame_dark = Color(0.18, 0.22, 0.28)
-		frame_mid = Color(0.56, 0.64, 0.74)
-		frame_hi = Color(0.84, 0.89, 0.94)
-		glass_tint = Color(0.58, 0.86, 0.96, 0.44)
-	elif sid == "serra_termica":
-		frame_dark = Color(0.46, 0.26, 0.08)
-		frame_mid = Color(0.92, 0.74, 0.22)
-		frame_hi = Color(1.0, 0.92, 0.54)
-		glass_tint = Color(0.68, 0.92, 0.99, 0.48)
+func _draw_modular_cover(gx: int, gy: int, sid: String) -> void:
+	var has_n: bool = _has_same_cover(gx, gy - 1, sid)
+	var has_s: bool = _has_same_cover(gx, gy + 1, sid)
+	var has_w: bool = _has_same_cover(gx - 1, gy, sid)
+	var has_e: bool = _has_same_cover(gx + 1, gy, sid)
 
 	var ox: float = float(gx) * TILE_SIZE
 	var oy: float = float(gy) * TILE_SIZE
 	var x0: float = ox if has_w else (ox + 1.0)
 	var x1: float = (ox + TILE_SIZE) if has_e else (ox + TILE_SIZE - 1.0)
-	var y0: float = oy if has_n else (oy - 2.0)
+	var y0: float = oy if has_n else (oy - (1.0 if sid == "telo_tnt" else 2.0))
 	var y1: float = (oy + TILE_SIZE) if has_s else (oy + TILE_SIZE - 1.0)
 	var w: float = x1 - x0
 	var h: float = y1 - y0
 
 	# Soft ground shadow along exposed south base
 	if not has_s:
-		draw_rect(Rect2(x0 + 1.0, y1, maxf(0.0, w - 2.0), 1.5), Color(0.08, 0.06, 0.05, 0.32), true)
+		draw_rect(Rect2(x0 + 1.0, y1, maxf(0.0, w - 2.0), 1.5), Color(0.08, 0.06, 0.05, 0.30), true)
+
+	if sid == "telo_tnt":
+		# Lv.1 Modular TNT Fleece Tunnel (semi-translucent warm cream fabric + wooden corner pegs)
+		draw_rect(Rect2(x0, y0, w, h), Color(0.96, 0.94, 0.88, 0.64), true)
+		# Soft sunlit fabric ridge
+		draw_rect(Rect2(x0 + 2.0, y0 + 2.0, maxf(0.0, w - 4.0), 2.0), Color(1.0, 0.99, 0.96, 0.42), true)
+		# Subtle stitched seam where two TNT sheets merge
+		if has_e:
+			draw_rect(Rect2(ox + TILE_SIZE - 1.0, y0 + 1.0, 1.0, maxf(0.0, h - 2.0)), Color(0.76, 0.72, 0.62, 0.36), true)
+		if has_s:
+			draw_rect(Rect2(x0 + 1.0, oy + TILE_SIZE - 1.0, maxf(0.0, w - 2.0), 1.0), Color(0.76, 0.72, 0.62, 0.36), true)
+		# Exposed fabric hem borders
+		var hem := Color(0.68, 0.64, 0.54, 0.92)
+		if not has_n:
+			draw_rect(Rect2(x0, y0, w, 1.0), hem, true)
+		if not has_s:
+			draw_rect(Rect2(x0, y1 - 1.0, w, 1.0), hem, true)
+		if not has_w:
+			draw_rect(Rect2(x0, y0, 1.0, h), hem, true)
+		if not has_e:
+			draw_rect(Rect2(x1 - 1.0, y0, 1.0, h), hem, true)
+		# Tiny wooden anchor pegs at exposed outer south corners
+		var peg := Color(0.54, 0.34, 0.18, 1.0)
+		if not has_s and not has_w:
+			draw_rect(Rect2(x0, y1 - 2.0, 2.0, 3.0), peg, true)
+		if not has_s and not has_e:
+			draw_rect(Rect2(x1 - 2.0, y1 - 2.0, 2.0, 3.0), peg, true)
+		return
+
+	# Lv.2 Campana Vetro (oak-wood frame) & Lv.3 Campana Luce (gold-brass frame + night grow-light)
+	var is_lit_tier: bool = (sid == "campana_luce")
+	var frame_dark := Color(0.46, 0.26, 0.08) if is_lit_tier else Color(0.36, 0.22, 0.12)
+	var frame_mid := Color(0.92, 0.74, 0.22) if is_lit_tier else Color(0.76, 0.54, 0.32)
+	var frame_hi := Color(1.0, 0.92, 0.54) if is_lit_tier else Color(0.90, 0.72, 0.48)
+	var glass_tint := Color(0.62, 0.88, 0.98, 0.44) if is_lit_tier else Color(0.52, 0.82, 0.94, 0.40)
 
 	# Translucent glass canopy
 	draw_rect(Rect2(x0, y0, w, h), glass_tint, true)
 
-	# Subtle glass mullion seam on connected sides so multi-tile greenhouses read cleanly
+	# Nighttime Grow-Light glow for Lv.3 Campana Luce!
+	if is_lit_tier:
+		var night_i: float = time_weather.get_night_intensity() if time_weather != null else 0.0
+		var lamp_power: float = clampf(night_i * 1.35 + 0.12, 0.12, 1.0)
+		var pulse: float = 0.94 + 0.06 * sin(_anim_time * 3.4 + float(gx + gy))
+		# Warm golden grow-light wash inside the glass house
+		draw_rect(
+			Rect2(x0 + 1.0, y0 + 2.0, maxf(0.0, w - 2.0), maxf(0.0, h - 3.0)),
+			Color(1.0, 0.88, 0.42, 0.34 * lamp_power * pulse),
+			true
+		)
+		# Crisp hanging grow-light bulb near roof center
+		var bulb_x: float = ox + TILE_SIZE * 0.5
+		var bulb_y: float = y0 + 4.0
+		draw_rect(Rect2(bulb_x - 2.0, bulb_y - 1.0, 4.0, 2.0), frame_dark, true)
+		draw_rect(Rect2(bulb_x - 1.5, bulb_y + 1.0, 3.0, 2.0), Color(1.0, 0.95, 0.62, 0.75 + 0.25 * lamp_power), true)
+		if night_i > 0.08:
+			draw_circle(Vector2(bulb_x, bulb_y + 2.5), 5.5, Color(1.0, 0.86, 0.36, 0.24 * lamp_power * pulse))
+
+	# Subtle glass mullion seam on connected sides
 	var mullion_col := Color(frame_hi.r, frame_hi.g, frame_hi.b, 0.26)
 	if has_e:
 		draw_rect(Rect2(ox + TILE_SIZE - 1.0, y0 + 1.0, 1.0, maxf(0.0, h - 2.0)), mullion_col, true)

@@ -394,27 +394,25 @@ func _run_all() -> void:
 	var r_fn: Dictionary = sim_v3c.apply_compost(2, 2, {"n": 40.0, "p": 4.0, "k": 4.0})
 	_assert(bool(r_fn.get("ok", false)) and is_equal_approx(float(c_npk["n"]), 60.0) and is_equal_approx(float(c_npk["p"]), 24.0), "Targeted Concime N boosts N by +40")
 
-	# Telo TNT + Tiered Glass Cloches (Lv.1, Lv.2, Lv.3) frost protection, growth speed & evaporation
-	for cx: int in range(4):
+	# Modular Covers (Lv.1 Telo TNT -> Lv.2 Campana Vetro -> Lv.3 Campana Luce notturna)
+	for cx: int in range(3):
 		sim_v3c.apply_spade(cx, 0)
 		sim_v3c.apply_rake(cx, 0)
 		sim_v3c.plant_seed(cx, 0, "pomodoro")
 		sim_v3c.get_cell(cx, 0)["moisture"] = 60.0
-	_assert(bool(sim_v3c.place_structure(0, 0, "telo_tnt").get("ok", false)), "Telo TNT placed")
-	_assert(bool(sim_v3c.place_structure(1, 0, "campana_vetro").get("ok", false)), "Campana Vetro Lv.1 placed")
-	_assert(bool(sim_v3c.place_structure(2, 0, "campana_rinforzata").get("ok", false)), "Campana Ferro Lv.2 placed")
-	_assert(bool(sim_v3c.place_structure(3, 0, "serra_termica").get("ok", false)), "Serra Termica Lv.3 placed")
+	_assert(bool(sim_v3c.place_structure(0, 0, "telo_tnt").get("ok", false)), "Telo TNT Lv.1 placed")
+	_assert(bool(sim_v3c.place_structure(1, 0, "campana_vetro").get("ok", false)), "Campana Vetro Lv.2 placed")
+	_assert(bool(sim_v3c.place_structure(2, 0, "campana_luce").get("ok", false)), "Campana Luce Lv.3 placed")
 
 	# Cold night (3C min, 16C max -> tomato critical_min is 6C)
 	tw.set_weather_override("sole", 3.0, 16.0)
 	sim_v3c.simulate_day_step(tw.get_weather_snapshot())
 	var acc_tnt: float = float(sim_v3c.get_cell(0, 0)["crop"]["growth_days_acc"])
-	var acc_c1: float = float(sim_v3c.get_cell(1, 0)["crop"]["growth_days_acc"])
-	var acc_c2: float = float(sim_v3c.get_cell(2, 0)["crop"]["growth_days_acc"])
-	var acc_c3: float = float(sim_v3c.get_cell(3, 0)["crop"]["growth_days_acc"])
-	_assert(acc_tnt > 0.0 and str(sim_v3c.get_cell(0, 0)["crop"]["stress_reason"]) != "frost", "Telo TNT shields tomato from 3C cold night")
-	_assert(acc_c1 > acc_tnt and acc_c2 > acc_c1 and acc_c3 > acc_c2, "Glass cloche tiers progressively accelerate growth (Lv.1 < Lv.2 < Lv.3)")
-	_assert(float(sim_v3c.get_cell(3, 0)["moisture"]) > float(sim_v3c.get_cell(1, 0)["moisture"]), "Serra Termica Lv.3 retains more moisture (-50% evap) than Lv.1")
+	var acc_c2: float = float(sim_v3c.get_cell(1, 0)["crop"]["growth_days_acc"])
+	var acc_c3: float = float(sim_v3c.get_cell(2, 0)["crop"]["growth_days_acc"])
+	_assert(acc_tnt > 0.0 and str(sim_v3c.get_cell(0, 0)["crop"]["stress_reason"]) != "frost", "Telo TNT Lv.1 shields tomato from 3C cold night")
+	_assert(acc_c2 > acc_tnt and acc_c3 > acc_c2, "Cover tiers progressively accelerate growth (Telo TNT < Campana Vetro < Campana Luce)")
+	_assert(float(sim_v3c.get_cell(2, 0)["moisture"]) > float(sim_v3c.get_cell(0, 0)["moisture"]), "Campana Luce Lv.3 retains more moisture (-50% evap) than Telo TNT Lv.1")
 
 	# Tiered Sprinklers: Lv.1 Cross (4+1=5), Lv.2 3x3 (8+1=9), Lv.3 5x5 (24+1=25) — all water their own tile too!
 	for yy: int in range(3, 8):
@@ -452,7 +450,7 @@ func _run_all() -> void:
 	var saved_v3c: Dictionary = sim_v3c.to_dict()
 	var sim_v3c_loaded := GridSimulation.new(cfg, crops)
 	sim_v3c_loaded.from_dict(saved_v3c)
-	_assert(str(sim_v3c_loaded.get_cell(3, 0).get("structure", "")) == "serra_termica", "to_dict/from_dict preserves serra_termica")
+	_assert(str(sim_v3c_loaded.get_cell(2, 0).get("structure", "")) == "campana_luce", "to_dict/from_dict preserves campana_luce")
 	_assert(str(sim_v3c_loaded.get_cell(5, 5).get("structure", "")) == "irrigatore_pro", "to_dict/from_dict preserves irrigatore_pro")
 	var rm_spr: Dictionary = sim_v3c_loaded.remove_structure(5, 5)
 	_assert(bool(rm_spr.get("ok", false)) and str(rm_spr.get("structure_id", "")) == "irrigatore_pro", "remove_structure returns irrigatore_pro id for inventory refund")
