@@ -9,3 +9,6 @@ __pycache__/
 .DS_Store
 .venv/
 builds/
+
+# Local godot-mcp server checkout and dependencies
+.agents/plugins/godot-mcp/server/

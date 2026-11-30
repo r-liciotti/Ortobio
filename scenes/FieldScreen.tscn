@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bnvnju8n8imvb"]
 
-[ext_resource type="Script" path="res://scenes/field_screen.gd" id="1_field"]
+[ext_resource type="Script" uid="uid://b5anw8r7p6rr2" path="res://scenes/field_screen.gd" id="1_field"]
 
-[node name="FieldScreen" type="Control"]
+[node name="FieldScreen" type="Control" unique_id=962872498]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

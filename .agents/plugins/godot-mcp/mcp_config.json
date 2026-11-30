@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "godot-mcp": {
+      "command": "node",
+      "args": [
+        "/Users/riccardo/Documents/Progetti personali/Ortobio/.agents/plugins/godot-mcp/server/dist/index.js",
+        "--project",
+        "/Users/riccardo/Documents/Progetti personali/Ortobio"
+      ]
+    }
+  }
+}
