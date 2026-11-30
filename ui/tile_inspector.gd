@@ -25,22 +25,11 @@ func _init() -> void:
 
 
 func _build_ui() -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.18, 0.13, 0.10, 0.96)
-	sb.border_width_top = 2
-	sb.border_width_left = 2
-	sb.border_width_right = 2
-	sb.border_color = Color(0.62, 0.45, 0.30, 1.0)
-	sb.corner_radius_top_left = 8
-	sb.corner_radius_top_right = 8
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	add_theme_stylebox_override("panel", sb)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_theme_stylebox_override("panel", StardewUI.make_panel(12.0, 12.0, 10.0, 10.0))
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 3)
+	vbox.add_theme_constant_override("separation", 4)
 	add_child(vbox)
 
 	var header := HBoxContainer.new()
@@ -49,29 +38,28 @@ func _build_ui() -> void:
 	_title_label = Label.new()
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.add_theme_font_size_override("font_size", 13)
-	_title_label.add_theme_color_override("font_color", Color(0.98, 0.92, 0.76))
+	_title_label.add_theme_color_override("font_color", StardewUI.INK_HEADER)
 	header.add_child(_title_label)
 
-	var close_btn := Button.new()
-	close_btn.text = "X"
-	close_btn.focus_mode = Control.FOCUS_NONE
-	close_btn.add_theme_font_size_override("font_size", 11)
+	var close_btn: Button = StardewUI.make_close_button(24.0)
 	close_btn.pressed.connect(func():
 		visible = false
 		closed.emit()
 	)
 	header.add_child(close_btn)
 
+	vbox.add_child(StardewUI.make_divider())
+
 	_soil_label = Label.new()
 	_soil_label.add_theme_font_size_override("font_size", 12)
-	_soil_label.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+	_soil_label.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	_soil_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_soil_label)
 
 	_npk_hidden_label = Label.new()
 	_npk_hidden_label.text = "Nutrienti N-P-K: ??? (usa la Sonda per analizzare)"
 	_npk_hidden_label.add_theme_font_size_override("font_size", 11)
-	_npk_hidden_label.add_theme_color_override("font_color", Color(0.68, 0.80, 0.86))
+	_npk_hidden_label.add_theme_color_override("font_color", StardewUI.INK_BLUE)
 	_npk_hidden_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_npk_hidden_label)
 
@@ -83,17 +71,17 @@ func _build_ui() -> void:
 	bars_row.add_theme_constant_override("separation", 6)
 	_npk_bars_box.add_child(bars_row)
 
-	var n_ui: Dictionary = _make_npk_bar_item("N 80", Color(0.32, 0.78, 0.36))
+	var n_ui: Dictionary = _make_npk_bar_item("N 80", Color(0.24, 0.64, 0.24), StardewUI.INK_GREEN)
 	_npk_n_label = n_ui["label"] as Label
 	_npk_n_bar = n_ui["bar"] as ProgressBar
 	bars_row.add_child(n_ui["box"] as HBoxContainer)
 
-	var p_ui: Dictionary = _make_npk_bar_item("P 80", Color(0.92, 0.68, 0.22))
+	var p_ui: Dictionary = _make_npk_bar_item("P 80", Color(0.84, 0.56, 0.14), StardewUI.INK_GOLD)
 	_npk_p_label = p_ui["label"] as Label
 	_npk_p_bar = p_ui["bar"] as ProgressBar
 	bars_row.add_child(p_ui["box"] as HBoxContainer)
 
-	var k_ui: Dictionary = _make_npk_bar_item("K 80", Color(0.84, 0.42, 0.68))
+	var k_ui: Dictionary = _make_npk_bar_item("K 80", Color(0.72, 0.28, 0.54), Color(0.48, 0.14, 0.36))
 	_npk_k_label = k_ui["label"] as Label
 	_npk_k_bar = k_ui["bar"] as ProgressBar
 	bars_row.add_child(k_ui["box"] as HBoxContainer)
@@ -105,18 +93,18 @@ func _build_ui() -> void:
 
 	_crop_label = Label.new()
 	_crop_label.add_theme_font_size_override("font_size", 12)
-	_crop_label.add_theme_color_override("font_color", Color(0.68, 0.92, 0.56))
+	_crop_label.add_theme_color_override("font_color", StardewUI.INK_GREEN)
 	_crop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_crop_label)
 
 	_thermal_label = Label.new()
 	_thermal_label.add_theme_font_size_override("font_size", 12)
-	_thermal_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_thermal_label.add_theme_color_override("font_color", StardewUI.INK_GOLD)
 	_thermal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_thermal_label)
 
 
-func _make_npk_bar_item(initial_txt: String, fill_color: Color) -> Dictionary:
+func _make_npk_bar_item(initial_txt: String, fill_color: Color, label_ink: Color) -> Dictionary:
 	var item_box := HBoxContainer.new()
 	item_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item_box.add_theme_constant_override("separation", 4)
@@ -125,31 +113,21 @@ func _make_npk_bar_item(initial_txt: String, fill_color: Color) -> Dictionary:
 	lbl.text = initial_txt
 	lbl.custom_minimum_size = Vector2(34, 0)
 	lbl.add_theme_font_size_override("font_size", 11)
-	lbl.add_theme_color_override("font_color", fill_color.lightened(0.32))
+	lbl.add_theme_color_override("font_color", label_ink)
 	item_box.add_child(lbl)
 
 	var bar := ProgressBar.new()
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.custom_minimum_size = Vector2(22, 9)
+	bar.custom_minimum_size = Vector2(22, 10)
 	bar.max_value = 100.0
 	bar.value = 80.0
 	bar.show_percentage = false
-
-	var bg_sb := StyleBoxFlat.new()
-	bg_sb.bg_color = Color(0.11, 0.08, 0.07)
-	bg_sb.corner_radius_top_left = 2
-	bg_sb.corner_radius_top_right = 2
-	bg_sb.corner_radius_bottom_left = 2
-	bg_sb.corner_radius_bottom_right = 2
-	bar.add_theme_stylebox_override("background", bg_sb)
+	bar.add_theme_stylebox_override("background", StardewUI.make_meter_bg())
 
 	var fill_sb := StyleBoxFlat.new()
 	fill_sb.bg_color = fill_color
-	fill_sb.corner_radius_top_left = 2
-	fill_sb.corner_radius_top_right = 2
-	fill_sb.corner_radius_bottom_left = 2
-	fill_sb.corner_radius_bottom_right = 2
+	fill_sb.set_corner_radius_all(2)
 	bar.add_theme_stylebox_override("fill", fill_sb)
 	item_box.add_child(bar)
 
@@ -212,11 +190,11 @@ func inspect_cell(cell: Dictionary, sim: GridSimulation, tw: TimeWeatherManager)
 				_npk_tip_label.text = "Fosforo basso -> usa Compost o Trifoglio"
 			else:
 				_npk_tip_label.text = "Potassio basso -> usa Compost o ruota coltura"
-			_npk_tip_label.add_theme_color_override("font_color", Color(0.98, 0.72, 0.36))
+			_npk_tip_label.add_theme_color_override("font_color", StardewUI.INK_GOLD)
 			_npk_tip_label.visible = true
 		elif n_f >= 65.0 and p_f >= 65.0 and k_f >= 65.0:
 			_npk_tip_label.text = "Suolo equilibrato: produttivita alta!"
-			_npk_tip_label.add_theme_color_override("font_color", Color(0.62, 0.92, 0.56))
+			_npk_tip_label.add_theme_color_override("font_color", StardewUI.INK_GREEN)
 			_npk_tip_label.visible = true
 		else:
 			_npk_tip_label.visible = false
@@ -224,7 +202,7 @@ func inspect_cell(cell: Dictionary, sim: GridSimulation, tw: TimeWeatherManager)
 	var crop: Dictionary = cell["crop"]
 	if crop.is_empty():
 		_crop_label.text = "Nessuna coltura piantata."
-		_crop_label.add_theme_color_override("font_color", Color(0.68, 0.92, 0.56))
+		_crop_label.add_theme_color_override("font_color", StardewUI.INK_SECONDARY)
 		_thermal_label.visible = false
 	else:
 		var def: Dictionary = sim.crops_db.get(str(crop["crop_id"]), {})
@@ -239,18 +217,18 @@ func inspect_cell(cell: Dictionary, sim: GridSimulation, tw: TimeWeatherManager)
 				_crop_label.text = "%s — APPASSITA (non raccolta in tempo, tocca per pulire)" % c_name
 			else:
 				_crop_label.text = "%s — SECCATA (tocca per pulire)" % c_name
-			_crop_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.40))
+			_crop_label.add_theme_color_override("font_color", StardewUI.INK_RED)
 		elif bool(crop.get("harvest_ready", false)):
 			var days_left: int = maxi(1, int(def.get("overripe_days", 4)) - int(crop.get("days_ready", 0)))
 			if bool(def.get("is_green_manure", false)):
 				_crop_label.text = "%s — MATURO! Usa la Vanga entro %d gg (+N/P/K)" % [c_name, days_left]
-				_crop_label.add_theme_color_override("font_color", Color(0.56, 0.96, 0.52))
+				_crop_label.add_theme_color_override("font_color", StardewUI.INK_GREEN)
 			else:
 				_crop_label.text = "%s — PRONTA! (raccogli entro %d gg)" % [c_name, days_left]
-				_crop_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.35))
+				_crop_label.add_theme_color_override("font_color", StardewUI.INK_GOLD)
 		else:
 			_crop_label.text = "%s — Crescita %d%% (%.1f/%.0f gg) | Salute %d%%" % [c_name, pct, acc, target, hp]
-			_crop_label.add_theme_color_override("font_color", Color(0.68, 0.92, 0.56))
+			_crop_label.add_theme_color_override("font_color", StardewUI.INK_GREEN)
 
 		var therm: Dictionary = sim.evaluate_crop_thermal_status(def, tw.get_weather_snapshot())
 		var opt_min: int = int(def.get("temp", {}).get("optimal_min", 10))
@@ -258,11 +236,11 @@ func inspect_cell(cell: Dictionary, sim: GridSimulation, tw: TimeWeatherManager)
 		_thermal_label.text = "Clima oggi: %s (Ideale %d-%d°C)" % [str(therm["label"]), opt_min, opt_max]
 		var st: String = str(therm["status"])
 		if st == "optimal":
-			_thermal_label.add_theme_color_override("font_color", Color(0.65, 0.94, 0.65))
+			_thermal_label.add_theme_color_override("font_color", StardewUI.INK_GREEN)
 		elif st == "suboptimal":
-			_thermal_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.42))
+			_thermal_label.add_theme_color_override("font_color", StardewUI.INK_GOLD)
 		else:
-			_thermal_label.add_theme_color_override("font_color", Color(0.96, 0.46, 0.42))
+			_thermal_label.add_theme_color_override("font_color", StardewUI.INK_RED)
 		_thermal_label.visible = true
 
 	visible = true

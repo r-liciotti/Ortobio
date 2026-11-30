@@ -32,72 +32,46 @@ func _build_ui() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(320, 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.18, 0.13, 0.10, 0.98)
-	sb.border_width_top = 2
-	sb.border_width_bottom = 2
-	sb.border_width_left = 2
-	sb.border_width_right = 2
-	sb.border_color = Color(0.76, 0.58, 0.34, 1.0)
-	sb.corner_radius_top_left = 10
-	sb.corner_radius_top_right = 10
-	sb.corner_radius_bottom_left = 10
-	sb.corner_radius_bottom_right = 10
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 14
-	card.add_theme_stylebox_override("panel", sb)
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	card.add_theme_stylebox_override("panel", StardewUI.make_panel(14.0, 14.0, 12.0, 14.0))
 	center.add_child(card)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 7)
 	card.add_child(vbox)
 
 	_title_lbl = Label.new()
 	_title_lbl.text = "Riepilogo Giornaliero"
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_lbl.add_theme_font_size_override("font_size", 16)
-	_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.62))
+	_title_lbl.add_theme_color_override("font_color", StardewUI.INK_HEADER)
 	vbox.add_child(_title_lbl)
 
 	_next_day_lbl = Label.new()
 	_next_day_lbl.text = "Nuovo giorno"
 	_next_day_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_next_day_lbl.add_theme_font_size_override("font_size", 12)
-	_next_day_lbl.add_theme_color_override("font_color", Color(0.78, 0.90, 1.0))
+	_next_day_lbl.add_theme_color_override("font_color", StardewUI.INK_BLUE)
 	vbox.add_child(_next_day_lbl)
 
-	_weather_lbl = _make_section(vbox, "Meteo del Nuovo Giorno", Color(1.0, 0.88, 0.56))
-	_harvest_lbl = _make_section(vbox, "Raccolti della Giornata", Color(0.68, 0.95, 0.62))
-	_coins_lbl = _make_section(vbox, "Bilancio Monete", Color(1.0, 0.86, 0.42))
-	_field_lbl = _make_section(vbox, "Campo & Zaino", Color(0.84, 0.88, 0.96))
+	vbox.add_child(StardewUI.make_divider())
+
+	_weather_lbl = _make_section(vbox, "Meteo del Nuovo Giorno", StardewUI.INK_BLUE)
+	_harvest_lbl = _make_section(vbox, "Raccolti della Giornata", StardewUI.INK_GREEN)
+	_coins_lbl = _make_section(vbox, "Bilancio Monete", StardewUI.INK_GOLD)
+	_field_lbl = _make_section(vbox, "Campo & Zaino", StardewUI.INK_HEADER)
 
 	_save_lbl = Label.new()
 	_save_lbl.text = "Salvataggio automatico completato"
 	_save_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_save_lbl.add_theme_font_size_override("font_size", 11)
-	_save_lbl.add_theme_color_override("font_color", Color(0.56, 0.90, 0.58))
+	_save_lbl.add_theme_color_override("font_color", StardewUI.INK_GREEN)
 	vbox.add_child(_save_lbl)
 
 	var ok_btn := Button.new()
 	ok_btn.text = "Inizia Nuovo Giorno"
 	ok_btn.custom_minimum_size = Vector2(0, 38)
-	ok_btn.focus_mode = Control.FOCUS_NONE
-	ok_btn.add_theme_font_size_override("font_size", 13)
-	var btn_sb := StyleBoxFlat.new()
-	btn_sb.bg_color = Color(0.28, 0.56, 0.30)
-	btn_sb.border_width_bottom = 2
-	btn_sb.border_color = Color(0.46, 0.80, 0.44)
-	btn_sb.corner_radius_top_left = 6
-	btn_sb.corner_radius_top_right = 6
-	btn_sb.corner_radius_bottom_left = 6
-	btn_sb.corner_radius_bottom_right = 6
-	ok_btn.add_theme_stylebox_override("normal", btn_sb)
-	var btn_hover: StyleBoxFlat = btn_sb.duplicate() as StyleBoxFlat
-	btn_hover.bg_color = Color(0.34, 0.66, 0.36)
-	ok_btn.add_theme_stylebox_override("hover", btn_hover)
-	ok_btn.add_theme_stylebox_override("pressed", btn_hover)
+	StardewUI.style_button(ok_btn, "green", 13, 12.0, 6.0)
 	ok_btn.pressed.connect(func() -> void:
 		visible = false
 		confirmed.emit()
@@ -107,19 +81,8 @@ func _build_ui() -> void:
 
 func _make_section(parent: VBoxContainer, heading: String, title_col: Color) -> Label:
 	var box := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.12, 0.09, 0.07, 0.92)
-	sb.border_width_left = 3
-	sb.border_color = title_col * Color(0.8, 0.8, 0.8, 0.8)
-	sb.corner_radius_top_left = 5
-	sb.corner_radius_top_right = 5
-	sb.corner_radius_bottom_left = 5
-	sb.corner_radius_bottom_right = 5
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 5
-	sb.content_margin_bottom = 6
-	box.add_theme_stylebox_override("panel", sb)
+	box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	box.add_theme_stylebox_override("panel", StardewUI.make_subpanel(10.0, 10.0, 6.0, 7.0))
 	parent.add_child(box)
 
 	var inner := VBoxContainer.new()
@@ -135,7 +98,7 @@ func _make_section(parent: VBoxContainer, heading: String, title_col: Color) -> 
 	var body := Label.new()
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 12)
-	body.add_theme_color_override("font_color", Color(0.94, 0.91, 0.85))
+	body.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	inner.add_child(body)
 	return body
 

@@ -71,22 +71,8 @@ func _build_shell() -> void:
 	_overlay.add_child(margin)
 
 	var card := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.17, 0.12, 0.09, 0.98)
-	sb.border_width_top = 2
-	sb.border_width_bottom = 2
-	sb.border_width_left = 2
-	sb.border_width_right = 2
-	sb.border_color = Color(0.76, 0.56, 0.30)
-	sb.corner_radius_top_left = 8
-	sb.corner_radius_top_right = 8
-	sb.corner_radius_bottom_left = 8
-	sb.corner_radius_bottom_right = 8
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 10
-	card.add_theme_stylebox_override("panel", sb)
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	card.add_theme_stylebox_override("panel", StardewUI.make_panel(12.0, 12.0, 10.0, 12.0))
 	margin.add_child(card)
 
 	var outer := VBoxContainer.new()
@@ -98,18 +84,20 @@ func _build_shell() -> void:
 	_title_lbl = Label.new()
 	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_lbl.add_theme_font_size_override("font_size", 14)
-	_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.60))
+	_title_lbl.add_theme_color_override("font_color", StardewUI.INK_HEADER)
 	head.add_child(_title_lbl)
 
-	var close_btn := _make_btn("X", Color(0.46, 0.24, 0.20), 28, 26)
+	var close_btn: Button = StardewUI.make_close_button(26.0)
 	close_btn.pressed.connect(func() -> void: visible = false)
 	head.add_child(close_btn)
 
 	_sub_lbl = Label.new()
 	_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_sub_lbl.add_theme_font_size_override("font_size", 11)
-	_sub_lbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+	_sub_lbl.add_theme_color_override("font_color", StardewUI.INK_SECONDARY)
 	outer.add_child(_sub_lbl)
+
+	outer.add_child(StardewUI.make_divider())
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -166,41 +154,25 @@ func _make_btn(txt: String, bg: Color, min_w: int = 0, min_h: int = 30) -> Butto
 	var btn := Button.new()
 	btn.text = txt
 	btn.custom_minimum_size = Vector2(min_w, min_h)
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 11)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_width_bottom = 2
-	sb.border_color = bg.lightened(0.28)
-	sb.corner_radius_top_left = 5
-	sb.corner_radius_top_right = 5
-	sb.corner_radius_bottom_left = 5
-	sb.corner_radius_bottom_right = 5
-	sb.content_margin_left = 6
-	sb.content_margin_right = 6
-	btn.add_theme_stylebox_override("normal", sb)
-	var sb_h: StyleBoxFlat = sb.duplicate() as StyleBoxFlat
-	sb_h.bg_color = bg.lightened(0.14)
-	btn.add_theme_stylebox_override("hover", sb_h)
-	btn.add_theme_stylebox_override("pressed", sb_h)
+	var variant: String = "parchment"
+	if bg.g > bg.r + 0.12 and bg.g > bg.b + 0.08:
+		variant = "green"
+	elif bg.r > bg.g + 0.14 and bg.r > bg.b + 0.14 and bg.g < 0.30:
+		variant = "red"
+	elif bg.r > 0.42 and bg.g > 0.30:
+		variant = "gold"
+	elif bg.b > bg.r + 0.12:
+		variant = "gold"
+	elif bg.r < 0.32 and bg.g < 0.30 and bg.b < 0.26:
+		variant = "muted"
+	StardewUI.style_button(btn, variant, 11, 7.0, 3.0)
 	return btn
 
 
-func _make_box(bg: Color = Color(0.12, 0.09, 0.07, 0.94)) -> PanelContainer:
+func _make_box(_bg: Color = Color(0.12, 0.09, 0.07, 0.94)) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_width_bottom = 1
-	sb.border_color = Color(0.42, 0.30, 0.20)
-	sb.corner_radius_top_left = 5
-	sb.corner_radius_top_right = 5
-	sb.corner_radius_bottom_left = 5
-	sb.corner_radius_bottom_right = 5
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 5
-	sb.content_margin_bottom = 6
-	p.add_theme_stylebox_override("panel", sb)
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	p.add_theme_stylebox_override("panel", StardewUI.make_subpanel(8.0, 8.0, 6.0, 7.0))
 	return p
 
 
@@ -294,7 +266,7 @@ func _rebuild_stall() -> void:
 	var dh := Label.new()
 	dh.text = "Domanda del Villaggio Oggi:"
 	dh.add_theme_font_size_override("font_size", 11)
-	dh.add_theme_color_override("font_color", Color(1.0, 0.88, 0.56))
+	dh.add_theme_color_override("font_color", StardewUI.INK_HEADER)
 	dem_vb.add_child(dh)
 
 	var dem_grid := GridContainer.new()
@@ -315,10 +287,10 @@ func _rebuild_stall() -> void:
 		lbl.text = "%s %d€ (%s)" % [cname, price, tier.to_upper()]
 		lbl.add_theme_font_size_override("font_size", 10)
 		match tier:
-			"hot": lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
-			"high": lbl.add_theme_color_override("font_color", Color(0.56, 0.96, 0.56))
-			"low": lbl.add_theme_color_override("font_color", Color(0.94, 0.54, 0.48))
-			_: lbl.add_theme_color_override("font_color", Color(0.88, 0.86, 0.80))
+			"hot": lbl.add_theme_color_override("font_color", StardewUI.INK_GOLD)
+			"high": lbl.add_theme_color_override("font_color", StardewUI.INK_GREEN)
+			"low": lbl.add_theme_color_override("font_color", StardewUI.INK_RED)
+			_: lbl.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 		row_d.add_child(lbl)
 		dem_grid.add_child(row_d)
 
@@ -373,7 +345,7 @@ func _rebuild_stall() -> void:
 	var cr_title := Label.new()
 	cr_title.text = "Le Tue Cassette (%d · max %d pz) — rilascia qui i raccolti:" % [mkt.get_max_crates(), mkt.get_crate_capacity()]
 	cr_title.add_theme_font_size_override("font_size", 11)
-	cr_title.add_theme_color_override("font_color", Color(0.96, 0.88, 0.68))
+	cr_title.add_theme_color_override("font_color", StardewUI.INK_HEADER)
 	_content_vbox.add_child(cr_title)
 
 	var crates_grid := GridContainer.new()
@@ -393,18 +365,9 @@ func _rebuild_stall() -> void:
 		cbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cbtn.custom_minimum_size = Vector2(0, 68)
 		cbtn.focus_mode = Control.FOCUS_NONE
+		cbtn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
-		var csb := StyleBoxFlat.new()
-		csb.bg_color = Color(0.30, 0.21, 0.14) if not crate.is_empty() else Color(0.16, 0.12, 0.09)
-		csb.border_width_top = 2
-		csb.border_width_bottom = 2
-		csb.border_width_left = 2
-		csb.border_width_right = 2
-		csb.border_color = Color(0.76, 0.58, 0.30) if not crate.is_empty() else Color(0.42, 0.31, 0.22)
-		csb.corner_radius_top_left = 6
-		csb.corner_radius_top_right = 6
-		csb.corner_radius_bottom_left = 6
-		csb.corner_radius_bottom_right = 6
+		var csb: StyleBox = StardewUI.make_slot_box(false, not crate.is_empty())
 		cbtn.add_theme_stylebox_override("normal", csb)
 		cbtn.add_theme_stylebox_override("hover", csb)
 		cbtn.add_theme_stylebox_override("pressed", csb)
@@ -422,7 +385,7 @@ func _rebuild_stall() -> void:
 			el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			el.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			el.add_theme_font_size_override("font_size", 10)
-			el.add_theme_color_override("font_color", Color(0.66, 0.60, 0.52))
+			el.add_theme_color_override("font_color", StardewUI.INK_SECONDARY)
 			cv.add_child(el)
 		else:
 			var icon_r := _make_icon_rect(cid, 28)
@@ -436,7 +399,7 @@ func _rebuild_stall() -> void:
 			ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			ql.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			ql.add_theme_font_size_override("font_size", 9)
-			ql.add_theme_color_override("font_color", Color(0.98, 0.94, 0.80))
+			ql.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 			cv.add_child(ql)
 
 		cbtn.pressed.connect(func() -> void:
@@ -468,10 +431,10 @@ func _rebuild_stall() -> void:
 	var bp_title := Label.new()
 	if crop_slots.is_empty():
 		bp_title.text = "Zaino (nessun raccolto pronto — raccogli ortaggi dal Campo!):"
-		bp_title.add_theme_color_override("font_color", Color(1.0, 0.80, 0.46))
+		bp_title.add_theme_color_override("font_color", StardewUI.INK_GOLD)
 	else:
 		bp_title.text = "Zaino — trascina un raccolto evidenziato su una Cassetta:"
-		bp_title.add_theme_color_override("font_color", Color(0.86, 0.94, 0.76))
+		bp_title.add_theme_color_override("font_color", StardewUI.INK_GREEN)
 	bp_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bp_title.add_theme_font_size_override("font_size", 11)
 	_content_vbox.add_child(bp_title)
@@ -508,32 +471,8 @@ func _rebuild_stall() -> void:
 		sbtn.focus_mode = Control.FOCUS_NONE
 
 		var is_sel: bool = (is_crop and _selected_inv_container == cname_c and _selected_inv_index == s_idx)
-		var ssb := StyleBoxFlat.new()
-		if is_sel:
-			ssb.bg_color = Color(0.22, 0.38, 0.42)
-			ssb.border_color = Color(0.40, 0.94, 0.98)
-			ssb.border_width_top = 2
-			ssb.border_width_bottom = 2
-			ssb.border_width_left = 2
-			ssb.border_width_right = 2
-		elif is_crop:
-			ssb.bg_color = Color(0.26, 0.30, 0.18)
-			ssb.border_color = Color(0.62, 0.86, 0.44)
-			ssb.border_width_top = 1
-			ssb.border_width_bottom = 1
-			ssb.border_width_left = 1
-			ssb.border_width_right = 1
-		else:
-			ssb.bg_color = Color(0.14, 0.10, 0.08)
-			ssb.border_color = Color(0.28, 0.21, 0.16)
-			ssb.border_width_top = 1
-			ssb.border_width_bottom = 1
-			ssb.border_width_left = 1
-			ssb.border_width_right = 1
-		ssb.corner_radius_top_left = 4
-		ssb.corner_radius_top_right = 4
-		ssb.corner_radius_bottom_left = 4
-		ssb.corner_radius_bottom_right = 4
+		sbtn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var ssb: StyleBox = StardewUI.make_slot_box(is_sel, is_crop)
 		sbtn.add_theme_stylebox_override("normal", ssb)
 		sbtn.add_theme_stylebox_override("hover", ssb)
 		sbtn.add_theme_stylebox_override("pressed", ssb)
@@ -565,7 +504,7 @@ func _rebuild_stall() -> void:
 				sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				sl.add_theme_font_size_override("font_size", 8)
-				sl.add_theme_color_override("font_color", Color(0.96, 0.94, 0.84) if is_crop else Color(0.74, 0.68, 0.56, 0.72))
+				sl.add_theme_color_override("font_color", StardewUI.INK_PRIMARY if is_crop else Color(0.45, 0.28, 0.16, 0.72))
 				sv.add_child(sl)
 
 		sbtn.pressed.connect(func() -> void:
@@ -614,7 +553,7 @@ func _rebuild_seed_shop() -> void:
 		r_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		r_lbl.add_theme_font_size_override("font_size", 11)
-		r_lbl.add_theme_color_override("font_color", Color(0.84, 1.0, 0.78))
+		r_lbl.add_theme_color_override("font_color", StardewUI.INK_GREEN)
 		r_row.add_child(r_lbl)
 		var r_btn := _make_btn("+3 Gratis", Color(0.28, 0.62, 0.30), 74, 32)
 		r_btn.pressed.connect(func() -> void:
@@ -645,13 +584,13 @@ func _rebuild_seed_shop() -> void:
 		var lbl := Label.new()
 		lbl.text = "%s · %d €" % [str(entry["name"]), price]
 		lbl.add_theme_font_size_override("font_size", 12)
-		lbl.add_theme_color_override("font_color", Color(0.98, 0.94, 0.82))
+		lbl.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 		info_vb.add_child(lbl)
 
 		var sub := Label.new()
 		sub.text = "In zaino: %d" % owned
 		sub.add_theme_font_size_override("font_size", 10)
-		sub.add_theme_color_override("font_color", Color(0.76, 0.74, 0.66))
+		sub.add_theme_color_override("font_color", StardewUI.INK_SECONDARY)
 		info_vb.add_child(sub)
 
 		var b1 := _make_btn("x1", Color(0.28, 0.54, 0.30), 38, 30)
@@ -720,20 +659,18 @@ func _rebuild_smith() -> void:
 			var status: String = "ROTTO!" if cur_d <= 0 else ("%d/%d" % [cur_d, max_d])
 			lbl.text = "%s · %s" % [str(idef.get("name", item_id)), status]
 			lbl.add_theme_font_size_override("font_size", 12)
-			lbl.add_theme_color_override("font_color", Color(1.0, 0.45, 0.40) if cur_d <= 0 else Color(0.95, 0.92, 0.84))
+			lbl.add_theme_color_override("font_color", StardewUI.INK_RED if cur_d <= 0 else StardewUI.INK_PRIMARY)
 			info_vb.add_child(lbl)
 
 			var dbar := ProgressBar.new()
-			dbar.custom_minimum_size = Vector2(0, 6)
+			dbar.custom_minimum_size = Vector2(0, 7)
 			dbar.show_percentage = false
 			dbar.max_value = float(max_d)
 			dbar.value = float(cur_d)
-			var dbg := StyleBoxFlat.new()
-			dbg.bg_color = Color(0.08, 0.06, 0.05)
-			dbar.add_theme_stylebox_override("background", dbg)
+			dbar.add_theme_stylebox_override("background", StardewUI.make_meter_bg())
 			var dfill := StyleBoxFlat.new()
 			var pct: float = float(cur_d) / float(max_d)
-			dfill.bg_color = Color(0.94, 0.26, 0.24) if pct < 0.2 else (Color(0.96, 0.80, 0.22) if pct < 0.5 else Color(0.28, 0.86, 0.36))
+			dfill.bg_color = Color(0.84, 0.22, 0.18) if pct < 0.2 else (Color(0.90, 0.70, 0.16) if pct < 0.5 else Color(0.30, 0.74, 0.24))
 			dbar.add_theme_stylebox_override("fill", dfill)
 			info_vb.add_child(dbar)
 

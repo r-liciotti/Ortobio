@@ -237,31 +237,20 @@ func _build_layout() -> void:
 	# Toast Banner inside field area (top-centered, above modals so feedback is always visible)
 	_toast_panel = PanelContainer.new()
 	_toast_panel.visible = false
+	_toast_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_toast_panel.offset_left = 14
 	_toast_panel.offset_right = -14
 	_toast_panel.offset_top = 8
-	var t_sb := StyleBoxFlat.new()
-	t_sb.bg_color = Color(0.14, 0.10, 0.08, 0.92)
-	t_sb.border_width_bottom = 1
-	t_sb.border_color = Color(0.86, 0.72, 0.42, 0.9)
-	t_sb.corner_radius_top_left = 6
-	t_sb.corner_radius_top_right = 6
-	t_sb.corner_radius_bottom_left = 6
-	t_sb.corner_radius_bottom_right = 6
-	t_sb.content_margin_left = 10
-	t_sb.content_margin_right = 10
-	t_sb.content_margin_top = 5
-	t_sb.content_margin_bottom = 5
-	_toast_panel.add_theme_stylebox_override("panel", t_sb)
+	_toast_panel.add_theme_stylebox_override("panel", StardewUI.make_wood_panel(12.0, 12.0, 7.0, 7.0))
 	_field_area.add_child(_toast_panel)
 
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_label.add_theme_font_size_override("font_size", 12)
-	_toast_label.add_theme_color_override("font_color", Color(0.98, 0.94, 0.82))
+	_toast_label.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	_toast_panel.add_child(_toast_label)
 
 	# 3. Bottom Thumb Dock
@@ -978,22 +967,8 @@ func _build_tractor_modal() -> ColorRect:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(310, 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.18, 0.13, 0.10, 0.98)
-	sb.border_width_top = 2
-	sb.border_width_bottom = 2
-	sb.border_width_left = 2
-	sb.border_width_right = 2
-	sb.border_color = Color(0.76, 0.56, 0.30, 1.0)
-	sb.corner_radius_top_left = 10
-	sb.corner_radius_top_right = 10
-	sb.corner_radius_bottom_left = 10
-	sb.corner_radius_bottom_right = 10
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 14
-	card.add_theme_stylebox_override("panel", sb)
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	card.add_theme_stylebox_override("panel", StardewUI.make_wood_panel(14.0, 14.0, 12.0, 14.0))
 	center.add_child(card)
 
 	var vbox := VBoxContainer.new()
@@ -1004,13 +979,15 @@ func _build_tractor_modal() -> ColorRect:
 	title.text = "Trattorino · Dove vuoi andare?"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.62))
+	title.add_theme_color_override("font_color", StardewUI.INK_HEADER)
 	vbox.add_child(title)
+
+	vbox.add_child(StardewUI.make_divider())
 
 	var zone_lbl := Label.new()
 	zone_lbl.text = "Zona Attuale: Tenuta di Casa (1/3 orti)"
 	zone_lbl.add_theme_font_size_override("font_size", 11)
-	zone_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68))
+	zone_lbl.add_theme_color_override("font_color", StardewUI.INK_SECONDARY)
 	vbox.add_child(zone_lbl)
 
 	var plots_row := HBoxContainer.new()
@@ -1036,7 +1013,7 @@ func _build_tractor_modal() -> ColorRect:
 	var travel_lbl := Label.new()
 	travel_lbl.text = "Viaggia nella Valle"
 	travel_lbl.add_theme_font_size_override("font_size", 11)
-	travel_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68))
+	travel_lbl.add_theme_color_override("font_color", StardewUI.INK_SECONDARY)
 	vbox.add_child(travel_lbl)
 
 	var map_btn := _make_tractor_btn("Apri Mappa Generale", Color(0.26, 0.52, 0.34))
@@ -1076,19 +1053,12 @@ func _make_tractor_btn(txt: String, bg: Color) -> Button:
 	btn.text = txt
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(0, 42)
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 11)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_width_bottom = 2
-	sb.border_color = bg.lightened(0.28)
-	sb.corner_radius_top_left = 6
-	sb.corner_radius_top_right = 6
-	sb.corner_radius_bottom_left = 6
-	sb.corner_radius_bottom_right = 6
-	btn.add_theme_stylebox_override("normal", sb)
-	var sb_h: StyleBoxFlat = sb.duplicate() as StyleBoxFlat
-	sb_h.bg_color = bg.lightened(0.14)
-	btn.add_theme_stylebox_override("hover", sb_h)
-	btn.add_theme_stylebox_override("pressed", sb_h)
+	var variant: String = "parchment"
+	if bg.g > bg.r + 0.12:
+		variant = "green"
+	elif bg.r > 0.60 and bg.g > 0.40:
+		variant = "gold"
+	elif bg.r < 0.36 and bg.g < 0.32:
+		variant = "muted"
+	StardewUI.style_button(btn, variant, 11, 8.0, 4.0)
 	return btn

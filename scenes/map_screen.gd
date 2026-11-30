@@ -356,29 +356,18 @@ func _build_layout() -> void:
 
 	# Compact top-left pause & hint pill
 	var hint_pill := PanelContainer.new()
+	hint_pill.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hint_pill.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	hint_pill.offset_left = 10
 	hint_pill.offset_top = 10
 	hint_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var hp_sb := StyleBoxFlat.new()
-	hp_sb.bg_color = Color(0.16, 0.11, 0.08, 0.88)
-	hp_sb.border_width_bottom = 2
-	hp_sb.border_color = Color(0.70, 0.52, 0.28)
-	hp_sb.corner_radius_top_left = 5
-	hp_sb.corner_radius_top_right = 5
-	hp_sb.corner_radius_bottom_left = 5
-	hp_sb.corner_radius_bottom_right = 5
-	hp_sb.content_margin_left = 8
-	hp_sb.content_margin_right = 8
-	hp_sb.content_margin_top = 4
-	hp_sb.content_margin_bottom = 4
-	hint_pill.add_theme_stylebox_override("panel", hp_sb)
+	hint_pill.add_theme_stylebox_override("panel", StardewUI.make_wood_panel(10.0, 10.0, 6.0, 6.0))
 	map_area.add_child(hint_pill)
 
 	var hint_lbl := Label.new()
 	hint_lbl.text = "Valle di Ortobio · Trascina & Zoom"
 	hint_lbl.add_theme_font_size_override("font_size", 11)
-	hint_lbl.add_theme_color_override("font_color", Color(0.98, 0.92, 0.74))
+	hint_lbl.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	hint_pill.add_child(hint_lbl)
 
 	# Compact Zoom Controls (+ / - / Centra) on top-right for thumb use
@@ -422,45 +411,27 @@ func _build_layout() -> void:
 	# Toast banner
 	_toast_panel = PanelContainer.new()
 	_toast_panel.visible = false
+	_toast_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_toast_panel.offset_left = 14
 	_toast_panel.offset_right = -14
 	_toast_panel.offset_top = -54
 	_toast_panel.offset_bottom = -10
-	var t_sb := StyleBoxFlat.new()
-	t_sb.bg_color = Color(0.14, 0.10, 0.08, 0.94)
-	t_sb.border_width_top = 1
-	t_sb.border_color = Color(0.86, 0.72, 0.42, 0.9)
-	t_sb.corner_radius_top_left = 6
-	t_sb.corner_radius_top_right = 6
-	t_sb.corner_radius_bottom_left = 6
-	t_sb.corner_radius_bottom_right = 6
-	t_sb.content_margin_left = 10
-	t_sb.content_margin_right = 10
-	t_sb.content_margin_top = 6
-	t_sb.content_margin_bottom = 6
-	_toast_panel.add_theme_stylebox_override("panel", t_sb)
+	_toast_panel.add_theme_stylebox_override("panel", StardewUI.make_wood_panel(12.0, 12.0, 8.0, 8.0))
 	map_area.add_child(_toast_panel)
 
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_label.add_theme_font_size_override("font_size", 12)
-	_toast_label.add_theme_color_override("font_color", Color(0.98, 0.94, 0.82))
+	_toast_label.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	_toast_panel.add_child(_toast_label)
 
 	# Bottom Stardew-style selected landmark bar + Backpack button
 	var bottom_bar := PanelContainer.new()
-	var bb_sb := StyleBoxFlat.new()
-	bb_sb.bg_color = Color(0.20, 0.14, 0.11, 0.98)
-	bb_sb.border_width_top = 2
-	bb_sb.border_color = Color(0.64, 0.46, 0.26, 1.0)
-	bb_sb.content_margin_left = 10
-	bb_sb.content_margin_right = 10
-	bb_sb.content_margin_top = 8
-	bb_sb.content_margin_bottom = 10
-	bottom_bar.add_theme_stylebox_override("panel", bb_sb)
+	bottom_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bottom_bar.add_theme_stylebox_override("panel", StardewUI.make_panel(12.0, 12.0, 9.0, 10.0))
 	root_vbox.add_child(bottom_bar)
 
 	var bb_hbox := HBoxContainer.new()
@@ -475,14 +446,14 @@ func _build_layout() -> void:
 	_sel_title_lbl = Label.new()
 	_sel_title_lbl.text = "Campo #1"
 	_sel_title_lbl.add_theme_font_size_override("font_size", 13)
-	_sel_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.66))
+	_sel_title_lbl.add_theme_color_override("font_color", StardewUI.INK_HEADER)
 	info_vbox.add_child(_sel_title_lbl)
 
 	_sel_desc_lbl = Label.new()
 	_sel_desc_lbl.text = "Tocca un luogo sulla mappa"
 	_sel_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_sel_desc_lbl.add_theme_font_size_override("font_size", 11)
-	_sel_desc_lbl.add_theme_color_override("font_color", Color(0.88, 0.84, 0.76))
+	_sel_desc_lbl.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	info_vbox.add_child(_sel_desc_lbl)
 
 	var bp_btn := _make_bottom_btn("Zaino", Color(0.48, 0.34, 0.20))
@@ -507,45 +478,19 @@ func _make_zoom_btn(txt: String) -> Button:
 	var btn := Button.new()
 	btn.text = txt
 	btn.custom_minimum_size = Vector2(32, 32)
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 14)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.20, 0.14, 0.10, 0.92)
-	sb.border_width_top = 1
-	sb.border_width_bottom = 2
-	sb.border_width_left = 1
-	sb.border_width_right = 1
-	sb.border_color = Color(0.72, 0.54, 0.30)
-	sb.corner_radius_top_left = 5
-	sb.corner_radius_top_right = 5
-	sb.corner_radius_bottom_left = 5
-	sb.corner_radius_bottom_right = 5
-	btn.add_theme_stylebox_override("normal", sb)
-	var sb_h: StyleBoxFlat = sb.duplicate() as StyleBoxFlat
-	sb_h.bg_color = Color(0.30, 0.22, 0.15, 0.96)
-	btn.add_theme_stylebox_override("hover", sb_h)
-	btn.add_theme_stylebox_override("pressed", sb_h)
+	StardewUI.style_button(btn, "parchment", 14, 4.0, 2.0)
 	return btn
 
 
 func _make_bottom_btn(txt: String, bg: Color) -> Button:
 	var btn := Button.new()
 	btn.text = txt
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 12)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_width_bottom = 2
-	sb.border_color = bg.lightened(0.28)
-	sb.corner_radius_top_left = 6
-	sb.corner_radius_top_right = 6
-	sb.corner_radius_bottom_left = 6
-	sb.corner_radius_bottom_right = 6
-	btn.add_theme_stylebox_override("normal", sb)
-	var sb_h: StyleBoxFlat = sb.duplicate() as StyleBoxFlat
-	sb_h.bg_color = bg.lightened(0.14)
-	btn.add_theme_stylebox_override("hover", sb_h)
-	btn.add_theme_stylebox_override("pressed", sb_h)
+	var variant: String = "parchment"
+	if bg.g > bg.r + 0.12:
+		variant = "green"
+	elif bg.r > 0.42 and bg.g > 0.28:
+		variant = "gold"
+	StardewUI.style_button(btn, variant, 12, 8.0, 4.0)
 	return btn
 
 
@@ -672,9 +617,7 @@ func _update_selected_bar(lm_id: String) -> void:
 	var unlocked: bool = bool(lm.get("unlocked", false))
 	_sel_go_btn.text = str(lm.get("action_label", "Vai"))
 	_sel_go_btn.disabled = false
-	var sb: StyleBoxFlat = _sel_go_btn.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
-	sb.bg_color = Color(0.26, 0.56, 0.28) if unlocked else Color(0.38, 0.34, 0.30)
-	_sel_go_btn.add_theme_stylebox_override("normal", sb)
+	StardewUI.style_button(_sel_go_btn, "green" if unlocked else "muted", 12, 8.0, 4.0)
 
 
 func _on_landmark_selected(lm_id: String) -> void:

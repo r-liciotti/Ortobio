@@ -32,15 +32,8 @@ func _init() -> void:
 
 
 func _build_ui() -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.20, 0.14, 0.11, 0.96)
-	sb.border_width_top = 2
-	sb.border_color = Color(0.45, 0.31, 0.22, 1.0)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 8
-	add_theme_stylebox_override("panel", sb)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_theme_stylebox_override("panel", StardewUI.make_panel(10.0, 10.0, 7.0, 9.0))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 6)
@@ -57,9 +50,6 @@ func _build_ui() -> void:
 	_backpack_btn.text = "Zaino"
 	_backpack_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_backpack_btn.custom_minimum_size = Vector2(0, 32)
-	_backpack_btn.focus_mode = Control.FOCUS_NONE
-	_backpack_btn.add_theme_font_size_override("font_size", 12)
-	_backpack_btn.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78))
 	_backpack_btn.pressed.connect(func() -> void:
 		backpack_pressed.emit()
 	)
@@ -80,16 +70,14 @@ func _build_ui() -> void:
 	_explore_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_explore_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_explore_hint.add_theme_font_size_override("font_size", 11)
-	_explore_hint.add_theme_color_override("font_color", Color(0.88, 0.84, 0.74))
+	_explore_hint.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	_explore_panel.add_child(_explore_hint)
 
 	_npk_toggle_btn = Button.new()
 	_npk_toggle_btn.text = "N-P-K"
 	_npk_toggle_btn.tooltip_text = "Mostra/nascondi vista N-P-K del suolo"
-	_npk_toggle_btn.custom_minimum_size = Vector2(54, 40)
+	_npk_toggle_btn.custom_minimum_size = Vector2(56, 40)
 	_npk_toggle_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_npk_toggle_btn.focus_mode = Control.FOCUS_NONE
-	_npk_toggle_btn.add_theme_font_size_override("font_size", 11)
 	_npk_toggle_btn.pressed.connect(func() -> void:
 		npk_overlay_enabled = not npk_overlay_enabled
 		_refresh_npk_btn_style()
@@ -101,8 +89,6 @@ func _build_ui() -> void:
 	_harvest_all_btn.text = "Raccogli (0)"
 	_harvest_all_btn.custom_minimum_size = Vector2(104, 40)
 	_harvest_all_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_harvest_all_btn.focus_mode = Control.FOCUS_NONE
-	_harvest_all_btn.add_theme_font_size_override("font_size", 12)
 	_harvest_all_btn.pressed.connect(func() -> void:
 		harvest_all_pressed.emit()
 	)
@@ -177,7 +163,7 @@ func _make_hotbar_slot(index: int) -> Dictionary:
 	empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	empty_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	empty_lbl.add_theme_font_size_override("font_size", 12)
-	empty_lbl.add_theme_color_override("font_color", Color(0.56, 0.48, 0.40, 0.72))
+	empty_lbl.add_theme_color_override("font_color", Color(0.48, 0.28, 0.14, 0.72))
 	empty_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(empty_lbl)
 
@@ -380,29 +366,13 @@ func update_ready_count(count: int) -> void:
 		return
 	_harvest_all_btn.text = "Raccogli (%d)" % count
 	_harvest_all_btn.disabled = (count <= 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.76, 0.56, 0.16) if count > 0 else Color(0.24, 0.19, 0.15)
-	sb.border_width_bottom = 2
-	sb.border_color = Color(0.98, 0.84, 0.36) if count > 0 else Color(0.34, 0.26, 0.20)
-	sb.corner_radius_top_left = 5
-	sb.corner_radius_top_right = 5
-	sb.corner_radius_bottom_left = 5
-	sb.corner_radius_bottom_right = 5
-	_apply_btn_style(_harvest_all_btn, sb)
+	StardewUI.style_button(_harvest_all_btn, "gold" if count > 0 else "muted", 12, 8.0, 4.0)
 
 
 func _apply_backpack_btn_style() -> void:
 	if _backpack_btn == null:
 		return
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.46, 0.32, 0.16)
-	sb.border_width_bottom = 2
-	sb.border_color = Color(0.92, 0.74, 0.32)
-	sb.corner_radius_top_left = 5
-	sb.corner_radius_top_right = 5
-	sb.corner_radius_bottom_left = 5
-	sb.corner_radius_bottom_right = 5
-	_apply_btn_style(_backpack_btn, sb)
+	StardewUI.style_button(_backpack_btn, "gold", 12, 8.0, 4.0)
 
 
 func _refresh_styles() -> void:
@@ -410,69 +380,26 @@ func _refresh_styles() -> void:
 		_explore_panel.visible = (current_mode == "explore")
 		_hotbar_row.visible = (current_mode == "work")
 
-	var active_mode_sb := StyleBoxFlat.new()
-	active_mode_sb.bg_color = Color(0.32, 0.56, 0.28)
-	active_mode_sb.border_width_bottom = 2
-	active_mode_sb.border_color = Color(0.76, 0.90, 0.52)
-	active_mode_sb.corner_radius_top_left = 5
-	active_mode_sb.corner_radius_top_right = 5
-	active_mode_sb.corner_radius_bottom_left = 5
-	active_mode_sb.corner_radius_bottom_right = 5
-
-	var idle_mode_sb := StyleBoxFlat.new()
-	idle_mode_sb.bg_color = Color(0.28, 0.21, 0.16)
-	idle_mode_sb.corner_radius_top_left = 5
-	idle_mode_sb.corner_radius_top_right = 5
-	idle_mode_sb.corner_radius_bottom_left = 5
-	idle_mode_sb.corner_radius_bottom_right = 5
-
-	_apply_btn_style(_explore_btn, active_mode_sb if current_mode == "explore" else idle_mode_sb)
-	_apply_btn_style(_work_btn, active_mode_sb if current_mode == "work" else idle_mode_sb)
+	StardewUI.style_button(_explore_btn, "green" if current_mode == "explore" else "parchment", 12, 8.0, 4.0)
+	StardewUI.style_button(_work_btn, "green" if current_mode == "work" else "parchment", 12, 8.0, 4.0)
 	_refresh_npk_btn_style()
 
 	for i: int in range(_hotbar_slots.size()):
 		var ui: Dictionary = _hotbar_slots[i]
 		var btn: Button = ui["button"] as Button
+		btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var occupied: bool = bool(ui.get("occupied", false))
 		var is_sel: bool = (current_mode == "work" and i == selected_slot_index)
-
-		var t_sb := StyleBoxFlat.new()
-		if is_sel:
-			t_sb.bg_color = Color(0.46, 0.34, 0.20) if occupied else Color(0.26, 0.20, 0.14)
-		else:
-			t_sb.bg_color = Color(0.26, 0.19, 0.14) if occupied else Color(0.15, 0.11, 0.09)
-		t_sb.border_width_top = 2 if is_sel else 1
-		t_sb.border_width_bottom = 2 if is_sel else 1
-		t_sb.border_width_left = 2 if is_sel else 1
-		t_sb.border_width_right = 2 if is_sel else 1
-		t_sb.border_color = Color(0.98, 0.82, 0.32) if is_sel else Color(0.36, 0.27, 0.19)
-		t_sb.corner_radius_top_left = 5
-		t_sb.corner_radius_top_right = 5
-		t_sb.corner_radius_bottom_left = 5
-		t_sb.corner_radius_bottom_right = 5
-		_apply_btn_style(btn, t_sb)
+		_apply_btn_style(btn, StardewUI.make_slot_box(is_sel, occupied))
 
 
 func _refresh_npk_btn_style() -> void:
 	if _npk_toggle_btn == null:
 		return
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.16, 0.54, 0.44) if npk_overlay_enabled else Color(0.26, 0.19, 0.14)
-	sb.border_width_top = 2 if npk_overlay_enabled else 1
-	sb.border_width_bottom = 2 if npk_overlay_enabled else 1
-	sb.border_width_left = 2 if npk_overlay_enabled else 1
-	sb.border_width_right = 2 if npk_overlay_enabled else 1
-	sb.border_color = Color(0.46, 0.94, 0.74) if npk_overlay_enabled else Color(0.38, 0.28, 0.20)
-	sb.corner_radius_top_left = 5
-	sb.corner_radius_top_right = 5
-	sb.corner_radius_bottom_left = 5
-	sb.corner_radius_bottom_right = 5
-	_apply_btn_style(_npk_toggle_btn, sb)
-	var font_col: Color = Color(0.96, 1.0, 0.94) if npk_overlay_enabled else Color(0.84, 0.78, 0.68)
-	_npk_toggle_btn.add_theme_color_override("font_color", font_col)
+	StardewUI.style_button(_npk_toggle_btn, "green" if npk_overlay_enabled else "parchment", 11, 6.0, 4.0)
 
 
-func _apply_btn_style(btn: Button, sb: StyleBoxFlat) -> void:
+func _apply_btn_style(btn: Button, sb: StyleBox) -> void:
 	btn.add_theme_stylebox_override("normal", sb)
 	btn.add_theme_stylebox_override("hover", sb)
 	btn.add_theme_stylebox_override("pressed", sb)

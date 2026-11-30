@@ -619,30 +619,16 @@ func _build_layout() -> void:
 
 	_setup_house_25d_lighting(sv)
 
-	# Barometer popup card
+	# Barometer popup card (Stardew sunlit parchment!)
 	_barometer_card = PanelContainer.new()
 	_barometer_card.visible = false
+	_barometer_card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_barometer_card.set_anchors_preset(Control.PRESET_CENTER)
 	_barometer_card.offset_left = -152
 	_barometer_card.offset_right = 152
-	_barometer_card.offset_top = -125
-	_barometer_card.offset_bottom = 125
-	var b_sb := StyleBoxFlat.new()
-	b_sb.bg_color = Color(0.16, 0.12, 0.09, 0.97)
-	b_sb.border_width_top = 2
-	b_sb.border_width_bottom = 2
-	b_sb.border_width_left = 2
-	b_sb.border_width_right = 2
-	b_sb.border_color = Color(0.78, 0.62, 0.32)
-	b_sb.corner_radius_top_left = 8
-	b_sb.corner_radius_top_right = 8
-	b_sb.corner_radius_bottom_left = 8
-	b_sb.corner_radius_bottom_right = 8
-	b_sb.content_margin_left = 12
-	b_sb.content_margin_right = 12
-	b_sb.content_margin_top = 10
-	b_sb.content_margin_bottom = 10
-	_barometer_card.add_theme_stylebox_override("panel", b_sb)
+	_barometer_card.offset_top = -128
+	_barometer_card.offset_bottom = 128
+	_barometer_card.add_theme_stylebox_override("panel", StardewUI.make_parchment_panel(14.0, 14.0, 12.0, 12.0))
 	room_area.add_child(_barometer_card)
 
 	var b_vbox := VBoxContainer.new()
@@ -655,32 +641,31 @@ func _build_layout() -> void:
 	b_title.text = "Barometro di Casa"
 	b_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_title.add_theme_font_size_override("font_size", 14)
-	b_title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.58))
+	b_title.add_theme_color_override("font_color", Color(0.42, 0.16, 0.08))
 	b_head.add_child(b_title)
 
-	var b_close := Button.new()
-	b_close.text = "X"
+	var b_close := _make_bottom_btn("X", Color(0.56, 0.24, 0.18))
+	b_close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	b_close.custom_minimum_size = Vector2(28, 26)
-	b_close.focus_mode = Control.FOCUS_NONE
 	b_close.pressed.connect(func() -> void: _barometer_card.visible = false)
 	b_head.add_child(b_close)
 
 	_barometer_today_lbl = Label.new()
 	_barometer_today_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_barometer_today_lbl.add_theme_font_size_override("font_size", 12)
-	_barometer_today_lbl.add_theme_color_override("font_color", Color(0.90, 0.88, 0.82))
+	_barometer_today_lbl.add_theme_color_override("font_color", Color(0.24, 0.14, 0.08))
 	b_vbox.add_child(_barometer_today_lbl)
 
 	_barometer_tomorrow_lbl = Label.new()
 	_barometer_tomorrow_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_barometer_tomorrow_lbl.add_theme_font_size_override("font_size", 13)
-	_barometer_tomorrow_lbl.add_theme_color_override("font_color", Color(0.62, 0.92, 1.0))
+	_barometer_tomorrow_lbl.add_theme_color_override("font_color", Color(0.14, 0.34, 0.56))
 	b_vbox.add_child(_barometer_tomorrow_lbl)
 
 	_barometer_tip_lbl = Label.new()
 	_barometer_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_barometer_tip_lbl.add_theme_font_size_override("font_size", 11)
-	_barometer_tip_lbl.add_theme_color_override("font_color", Color(0.74, 0.94, 0.66))
+	_barometer_tip_lbl.add_theme_color_override("font_color", Color(0.18, 0.42, 0.16))
 	b_vbox.add_child(_barometer_tip_lbl)
 
 	# Backpack modal
@@ -702,44 +687,26 @@ func _build_layout() -> void:
 	# Toast banner
 	_toast_panel = PanelContainer.new()
 	_toast_panel.visible = false
+	_toast_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_toast_panel.offset_left = 14
 	_toast_panel.offset_right = -14
 	_toast_panel.offset_top = 8
-	var t_sb := StyleBoxFlat.new()
-	t_sb.bg_color = Color(0.14, 0.10, 0.08, 0.94)
-	t_sb.border_width_bottom = 1
-	t_sb.border_color = Color(0.86, 0.72, 0.42, 0.9)
-	t_sb.corner_radius_top_left = 6
-	t_sb.corner_radius_top_right = 6
-	t_sb.corner_radius_bottom_left = 6
-	t_sb.corner_radius_bottom_right = 6
-	t_sb.content_margin_left = 10
-	t_sb.content_margin_right = 10
-	t_sb.content_margin_top = 6
-	t_sb.content_margin_bottom = 6
-	_toast_panel.add_theme_stylebox_override("panel", t_sb)
+	_toast_panel.add_theme_stylebox_override("panel", StardewUI.make_wood_panel(12.0, 12.0, 8.0, 8.0))
 	room_area.add_child(_toast_panel)
 
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_label.add_theme_font_size_override("font_size", 12)
-	_toast_label.add_theme_color_override("font_color", Color(0.98, 0.94, 0.82))
+	_toast_label.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	_toast_panel.add_child(_toast_label)
 
 	# Bottom quick action bar (Bed, Barometer, Backpack, Field)
 	var bottom_bar := PanelContainer.new()
-	var bb_sb := StyleBoxFlat.new()
-	bb_sb.bg_color = Color(0.20, 0.14, 0.11, 0.96)
-	bb_sb.border_width_top = 2
-	bb_sb.border_color = Color(0.45, 0.31, 0.22, 1.0)
-	bb_sb.content_margin_left = 8
-	bb_sb.content_margin_right = 8
-	bb_sb.content_margin_top = 8
-	bb_sb.content_margin_bottom = 10
-	bottom_bar.add_theme_stylebox_override("panel", bb_sb)
+	bottom_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bottom_bar.add_theme_stylebox_override("panel", StardewUI.make_wood_panel(10.0, 10.0, 10.0, 10.0))
 	root_vbox.add_child(bottom_bar)
 
 	var bb_hbox := HBoxContainer.new()
@@ -783,21 +750,14 @@ func _make_bottom_btn(txt: String, bg: Color) -> Button:
 	btn.text = txt
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(0, 38)
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 11)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_width_bottom = 2
-	sb.border_color = bg.lightened(0.28)
-	sb.corner_radius_top_left = 5
-	sb.corner_radius_top_right = 5
-	sb.corner_radius_bottom_left = 5
-	sb.corner_radius_bottom_right = 5
-	btn.add_theme_stylebox_override("normal", sb)
-	var sb_h: StyleBoxFlat = sb.duplicate() as StyleBoxFlat
-	sb_h.bg_color = bg.lightened(0.14)
-	btn.add_theme_stylebox_override("hover", sb_h)
-	btn.add_theme_stylebox_override("pressed", sb_h)
+	var variant: String = "parchment"
+	if bg.g > bg.r + 0.12 and bg.g > bg.b + 0.08:
+		variant = "green"
+	elif bg.r > bg.g + 0.18 and bg.g < 0.30:
+		variant = "red"
+	elif bg.r > 0.44 and bg.g > 0.30:
+		variant = "gold"
+	StardewUI.style_button(btn, variant, 11, 7.0, 4.0)
 	return btn
 
 

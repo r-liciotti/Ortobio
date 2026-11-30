@@ -67,7 +67,7 @@ class VillageWorld extends Control:
 		village_atlas = _build_lit_texture(VILLAGE_ATLAS_PATH, VILLAGE_NORMAL_PATH)
 		farmer_sheet = _build_farmer_lit_texture("res://assets/tiles/farmer_sheet.png")
 		cloud_tex = _load_tex("res://assets/tiles/cloud_shadows.png")
-		tractor_tex = _build_tractor_tex()
+		tractor_tex = _load_tex("res://assets/tiles/tractor.png")
 		_setup_village_layout()
 		_init_clouds()
 
@@ -1097,65 +1097,6 @@ class VillageWorld extends Control:
 		draw_texture_rect_region(farmer_sheet, Rect2(-FARMER_W * 0.5, -FARMER_H + 2.0, FARMER_W, FARMER_H), src, tint)
 		draw_set_transform(off, 0.0, Vector2(sc, sc))
 
-	func _build_tractor_tex() -> Texture2D:
-		## 3/4 top-down red mini-tractor (shows top engine hood, wide rear fenders & 3/4 wheels).
-		var img := Image.create(32, 24, false, Image.FORMAT_RGBA8)
-		img.fill(Color(0, 0, 0, 0))
-		var outline := Color(0.14, 0.09, 0.08)
-		var red_top := Color(0.96, 0.40, 0.30)
-		var red_main := Color(0.82, 0.22, 0.18)
-		var red_dark := Color(0.56, 0.13, 0.11)
-		var tire := Color(0.18, 0.18, 0.20)
-		var tire_top := Color(0.32, 0.33, 0.38)
-		var rim := Color(0.94, 0.78, 0.28)
-		var metal := Color(0.45, 0.48, 0.54)
-		var metal_hi := Color(0.75, 0.78, 0.84)
-		var seat_c := Color(0.36, 0.22, 0.12)
-		var fill_r := func(x0: int, y0: int, w: int, h: int, col: Color) -> void:
-			for yy: int in range(y0, y0 + h):
-				for xx: int in range(x0, x0 + w):
-					if xx >= 0 and xx < 32 and yy >= 0 and yy < 24:
-						img.set_pixel(xx, yy, col)
-		# Far-side rear tire peek (3/4 top-down depth!)
-		fill_r.call(7, 10, 7, 5, outline)
-		fill_r.call(8, 11, 5, 3, tire_top)
-		# Exhaust pipe
-		fill_r.call(24, 2, 3, 7, outline)
-		fill_r.call(25, 3, 1, 6, metal_hi)
-		# Steering wheel seen from 3/4 above
-		fill_r.call(15, 5, 2, 5, outline)
-		fill_r.call(13, 4, 5, 3, outline)
-		fill_r.call(14, 5, 3, 1, metal_hi)
-		# Wide 3/4 seat cushion
-		fill_r.call(6, 7, 7, 5, outline)
-		fill_r.call(7, 8, 5, 3, seat_c)
-		fill_r.call(7, 8, 5, 1, Color(0.54, 0.36, 0.22))
-		# 3/4 Engine hood (bright sunlit top hood plane + side body + dark underside!)
-		fill_r.call(14, 7, 14, 10, outline)
-		fill_r.call(15, 8, 12, 3, red_top)   # 3/4 top hood surface!
-		fill_r.call(15, 11, 12, 3, red_main) # front-facing side panel
-		fill_r.call(15, 14, 12, 2, red_dark)
-		fill_r.call(20, 11, 5, 4, metal)
-		fill_r.call(21, 12, 3, 1, outline)
-		fill_r.call(27, 10, 2, 3, Color(1.0, 0.94, 0.56))
-		# Rear fender with 3/4 top lip
-		fill_r.call(4, 10, 12, 7, outline)
-		fill_r.call(5, 11, 10, 2, red_top)
-		fill_r.call(5, 13, 10, 3, red_main)
-		# Foreground chunky rear wheel with 3/4 top tread highlight
-		fill_r.call(5, 13, 8, 10, outline)
-		fill_r.call(4, 14, 10, 8, outline)
-		fill_r.call(5, 14, 8, 8, tire)
-		fill_r.call(6, 14, 6, 2, tire_top)
-		fill_r.call(7, 16, 4, 4, rim)
-		fill_r.call(8, 17, 2, 2, metal)
-		# Foreground front wheel
-		fill_r.call(23, 16, 5, 7, outline)
-		fill_r.call(22, 17, 7, 5, outline)
-		fill_r.call(23, 17, 5, 5, tire)
-		fill_r.call(24, 17, 3, 1, tire_top)
-		fill_r.call(24, 18, 3, 3, rim)
-		return ImageTexture.create_from_image(img)
 
 
 var _top_bar: TopBar
@@ -1245,30 +1186,16 @@ func _build_layout() -> void:
 
 	_setup_25d_lighting(sv)
 
-	# Stardew-style bottom Dialogue / Interaction Panel
+	# Stardew-style bottom Dialogue / Interaction Panel (Sunlit Parchment + Dark Espresso Ink!)
 	_dialog_panel = PanelContainer.new()
 	_dialog_panel.visible = false
+	_dialog_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_dialog_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_dialog_panel.offset_left = 10
 	_dialog_panel.offset_right = -10
-	_dialog_panel.offset_top = -146
+	_dialog_panel.offset_top = -152
 	_dialog_panel.offset_bottom = -10
-	var d_sb := StyleBoxFlat.new()
-	d_sb.bg_color = Color(0.17, 0.12, 0.09, 0.97)
-	d_sb.border_width_top = 2
-	d_sb.border_width_bottom = 2
-	d_sb.border_width_left = 2
-	d_sb.border_width_right = 2
-	d_sb.border_color = Color(0.78, 0.58, 0.30)
-	d_sb.corner_radius_top_left = 8
-	d_sb.corner_radius_top_right = 8
-	d_sb.corner_radius_bottom_left = 8
-	d_sb.corner_radius_bottom_right = 8
-	d_sb.content_margin_left = 12
-	d_sb.content_margin_right = 12
-	d_sb.content_margin_top = 8
-	d_sb.content_margin_bottom = 10
-	_dialog_panel.add_theme_stylebox_override("panel", d_sb)
+	_dialog_panel.add_theme_stylebox_override("panel", StardewUI.make_parchment_panel(14.0, 14.0, 10.0, 12.0))
 	area.add_child(_dialog_panel)
 
 	var d_vbox := VBoxContainer.new()
@@ -1280,20 +1207,19 @@ func _build_layout() -> void:
 	_dialog_title = Label.new()
 	_dialog_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dialog_title.add_theme_font_size_override("font_size", 13)
-	_dialog_title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.58))
+	_dialog_title.add_theme_color_override("font_color", Color(0.42, 0.16, 0.08))
 	d_head.add_child(_dialog_title)
 
-	var d_close := Button.new()
-	d_close.text = "X"
+	var d_close := _make_btn("X", Color(0.56, 0.24, 0.18))
+	d_close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	d_close.custom_minimum_size = Vector2(26, 24)
-	d_close.focus_mode = Control.FOCUS_NONE
 	d_close.pressed.connect(func() -> void: _dialog_panel.visible = false)
 	d_head.add_child(d_close)
 
 	_dialog_body = Label.new()
 	_dialog_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_dialog_body.add_theme_font_size_override("font_size", 12)
-	_dialog_body.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85))
+	_dialog_body.add_theme_color_override("font_color", Color(0.22, 0.13, 0.07))
 	d_vbox.add_child(_dialog_body)
 
 	_dialog_action_btn = _make_btn("Azione", Color(0.28, 0.56, 0.30))
@@ -1334,44 +1260,26 @@ func _build_layout() -> void:
 	# Toast banner
 	_toast_panel = PanelContainer.new()
 	_toast_panel.visible = false
+	_toast_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_toast_panel.offset_left = 14
 	_toast_panel.offset_right = -14
 	_toast_panel.offset_top = 8
-	var t_sb := StyleBoxFlat.new()
-	t_sb.bg_color = Color(0.14, 0.10, 0.08, 0.94)
-	t_sb.border_width_bottom = 1
-	t_sb.border_color = Color(0.86, 0.72, 0.42, 0.9)
-	t_sb.corner_radius_top_left = 6
-	t_sb.corner_radius_top_right = 6
-	t_sb.corner_radius_bottom_left = 6
-	t_sb.corner_radius_bottom_right = 6
-	t_sb.content_margin_left = 10
-	t_sb.content_margin_right = 10
-	t_sb.content_margin_top = 6
-	t_sb.content_margin_bottom = 6
-	_toast_panel.add_theme_stylebox_override("panel", t_sb)
+	_toast_panel.add_theme_stylebox_override("panel", StardewUI.make_wood_panel(12.0, 12.0, 8.0, 8.0))
 	area.add_child(_toast_panel)
 
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_label.add_theme_font_size_override("font_size", 12)
-	_toast_label.add_theme_color_override("font_color", Color(0.98, 0.94, 0.82))
+	_toast_label.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	_toast_panel.add_child(_toast_label)
 
 	# Bottom compact bar
 	var bottom := PanelContainer.new()
-	var bb_sb := StyleBoxFlat.new()
-	bb_sb.bg_color = Color(0.20, 0.14, 0.11, 0.96)
-	bb_sb.border_width_top = 2
-	bb_sb.border_color = Color(0.45, 0.31, 0.22)
-	bb_sb.content_margin_left = 8
-	bb_sb.content_margin_right = 8
-	bb_sb.content_margin_top = 8
-	bb_sb.content_margin_bottom = 10
-	bottom.add_theme_stylebox_override("panel", bb_sb)
+	bottom.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bottom.add_theme_stylebox_override("panel", StardewUI.make_wood_panel(10.0, 10.0, 10.0, 10.0))
 	root_vbox.add_child(bottom)
 
 	var hbox := HBoxContainer.new()
@@ -1571,21 +1479,14 @@ func _make_btn(txt: String, bg: Color) -> Button:
 	btn.text = txt
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(0, 36)
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 12)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_width_bottom = 2
-	sb.border_color = bg.lightened(0.28)
-	sb.corner_radius_top_left = 5
-	sb.corner_radius_top_right = 5
-	sb.corner_radius_bottom_left = 5
-	sb.corner_radius_bottom_right = 5
-	btn.add_theme_stylebox_override("normal", sb)
-	var sb_h: StyleBoxFlat = sb.duplicate() as StyleBoxFlat
-	sb_h.bg_color = bg.lightened(0.14)
-	btn.add_theme_stylebox_override("hover", sb_h)
-	btn.add_theme_stylebox_override("pressed", sb_h)
+	var variant: String = "parchment"
+	if bg.g > bg.r + 0.12:
+		variant = "green"
+	elif bg.r > bg.g + 0.18 and bg.g < 0.30:
+		variant = "red"
+	elif bg.r > 0.42 and bg.g > 0.28:
+		variant = "gold"
+	StardewUI.style_button(btn, variant, 12, 8.0, 4.0)
 	return btn
 
 

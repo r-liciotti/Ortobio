@@ -1,6 +1,8 @@
 class_name TopBar
 extends PanelContainer
-## Top HUD bar showing Season/Day, Weather/Temp, Clock, Coins, Energy, and v0.1 quick test buttons.
+## Authentic Stardew Valley-style golden parchment HUD header:
+## Season/Day, pixel Weather icon + temp, clickable Clock plaque, recessed Gold Coin trough,
+## dynamic green->yellow->red Energy meter with E badge, and tactile parchment nav buttons.
 
 signal sleep_pressed
 signal season_cycle_pressed
@@ -10,11 +12,13 @@ signal field_pressed
 signal house_pressed
 
 var _season_label: Label
+var _weather_icon: TextureRect
 var _weather_label: Label
 var _clock_btn: Button
 var _coins_label: Label
 var _field_label: Label
 var _energy_bar: ProgressBar
+var _energy_fill_sb: StyleBoxFlat
 var _energy_label: Label
 var _map_btn: Button
 var _field_btn: Button
@@ -28,50 +32,75 @@ func _init() -> void:
 
 
 func _build_ui() -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.20, 0.14, 0.11, 0.94)
-	style.border_width_bottom = 2
-	style.border_color = Color(0.45, 0.31, 0.22, 1.0)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
-	add_theme_stylebox_override("panel", style)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_theme_stylebox_override("panel", StardewUI.make_panel(10.0, 10.0, 7.0, 8.0))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 4)
 	add_child(vbox)
 
-	# Row 1: Season/Day, Weather/Temp, Clock, Coins
+	# Row 1: Season/Day · Weather Icon + Temp · Clock · Recessed Gold Coin Trough
 	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 6)
+	row1.add_theme_constant_override("separation", 5)
 	vbox.add_child(row1)
 
-	_season_label = _make_pill_label("Prim. G.1", Color(0.95, 0.92, 0.84))
+	_season_label = _make_ink_label("Prim. G.1", StardewUI.INK_HEADER, 13)
 	row1.add_child(_season_label)
 
-	_weather_label = _make_pill_label("Sole 18°C", Color(1.0, 0.90, 0.56))
-	_weather_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row1.add_child(_weather_label)
+	var weather_box := HBoxContainer.new()
+	weather_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	weather_box.add_theme_constant_override("separation", 3)
+	row1.add_child(weather_box)
 
-	_clock_btn = _make_compact_button("06:00", Color(0.24, 0.30, 0.40))
+	_weather_icon = TextureRect.new()
+	_weather_icon.texture = StardewUI.load_hud_icon("weather_sun")
+	_weather_icon.custom_minimum_size = Vector2(16, 16)
+	_weather_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_weather_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_weather_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	weather_box.add_child(_weather_icon)
+
+	_weather_label = _make_ink_label("18° (10°/20°)", StardewUI.INK_PRIMARY, 11)
+	_weather_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	weather_box.add_child(_weather_label)
+
+	_clock_btn = Button.new()
+	_clock_btn.text = "06:00"
 	_clock_btn.tooltip_text = "Tocca per cambiare fascia oraria (Mattina / Giorno / Tramonto / Notte)"
-	_clock_btn.add_theme_color_override("font_color", Color(0.84, 0.94, 1.0))
+	StardewUI.style_button(_clock_btn, "parchment", 11, 7.0, 2.0)
 	_clock_btn.pressed.connect(func() -> void: time_cycle_pressed.emit())
 	row1.add_child(_clock_btn)
 
-	_coins_label = _make_pill_label("150 €", Color(1.0, 0.85, 0.35))
-	row1.add_child(_coins_label)
+	# Iconic Stardew recessed Gold Coin box
+	var coin_well := PanelContainer.new()
+	coin_well.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	coin_well.add_theme_stylebox_override("panel", StardewUI.make_subpanel(5.0, 7.0, 2.0, 2.0))
+	row1.add_child(coin_well)
 
-	# Row 2: Field label, Energy bar, v0.1 Sleep & Season Test buttons
+	var coin_row := HBoxContainer.new()
+	coin_row.add_theme_constant_override("separation", 3)
+	coin_well.add_child(coin_row)
+
+	var coin_ic := TextureRect.new()
+	coin_ic.texture = StardewUI.load_hud_icon("coin")
+	coin_ic.custom_minimum_size = Vector2(15, 15)
+	coin_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coin_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	coin_ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	coin_row.add_child(coin_ic)
+
+	_coins_label = _make_ink_label("150", StardewUI.INK_GOLD, 13)
+	coin_row.add_child(_coins_label)
+
+	# Classic Stardew carved wood groove divider
+	vbox.add_child(StardewUI.make_divider())
+
+	# Row 2: Location · Stardew Energy Bar (E badge + dynamic meter) · Action buttons
 	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 6)
+	row2.add_theme_constant_override("separation", 5)
 	vbox.add_child(row2)
 
-	_field_label = Label.new()
-	_field_label.text = "Campo #1"
-	_field_label.add_theme_font_size_override("font_size", 12)
-	_field_label.add_theme_color_override("font_color", Color(0.82, 0.78, 0.70))
+	_field_label = _make_ink_label("Campo #1", StardewUI.INK_SECONDARY, 11)
 	row2.add_child(_field_label)
 
 	var energy_box := HBoxContainer.new()
@@ -79,62 +108,57 @@ func _build_ui() -> void:
 	energy_box.add_theme_constant_override("separation", 4)
 	row2.add_child(energy_box)
 
+	var e_icon := TextureRect.new()
+	e_icon.texture = StardewUI.load_hud_icon("energy")
+	e_icon.custom_minimum_size = Vector2(15, 15)
+	e_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	e_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	e_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	energy_box.add_child(e_icon)
+
 	_energy_bar = ProgressBar.new()
-	_energy_bar.custom_minimum_size = Vector2(44, 14)
+	_energy_bar.custom_minimum_size = Vector2(44, 13)
 	_energy_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_energy_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_energy_bar.show_percentage = false
 	_energy_bar.max_value = 100
 	_energy_bar.value = 100
+	_energy_bar.add_theme_stylebox_override("background", StardewUI.make_meter_bg())
 
-	var bg_sb := StyleBoxFlat.new()
-	bg_sb.bg_color = Color(0.12, 0.09, 0.08)
-	bg_sb.corner_radius_top_left = 3
-	bg_sb.corner_radius_top_right = 3
-	bg_sb.corner_radius_bottom_left = 3
-	bg_sb.corner_radius_bottom_right = 3
-	_energy_bar.add_theme_stylebox_override("background", bg_sb)
-
-	var fill_sb := StyleBoxFlat.new()
-	fill_sb.bg_color = Color(0.42, 0.76, 0.34)
-	fill_sb.corner_radius_top_left = 3
-	fill_sb.corner_radius_top_right = 3
-	fill_sb.corner_radius_bottom_left = 3
-	fill_sb.corner_radius_bottom_right = 3
-	_energy_bar.add_theme_stylebox_override("fill", fill_sb)
+	_energy_fill_sb = StyleBoxFlat.new()
+	_energy_fill_sb.bg_color = Color(0.32, 0.74, 0.24)
+	_energy_fill_sb.set_corner_radius_all(2)
+	_energy_bar.add_theme_stylebox_override("fill", _energy_fill_sb)
 	energy_box.add_child(_energy_bar)
 
-	_energy_label = Label.new()
-	_energy_label.text = "100/100"
-	_energy_label.custom_minimum_size = Vector2(46, 0)
+	_energy_label = _make_ink_label("100/100", StardewUI.INK_GREEN, 10)
+	_energy_label.custom_minimum_size = Vector2(44, 0)
 	_energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_energy_label.add_theme_font_size_override("font_size", 11)
-	_energy_label.add_theme_color_override("font_color", Color(0.75, 0.94, 0.65))
 	energy_box.add_child(_energy_label)
 
-	_map_btn = _make_compact_button("Mappa", Color(0.46, 0.36, 0.20))
+	_map_btn = _make_compact_button("Mappa", "gold")
 	_map_btn.tooltip_text = "Apri la Mappa Generale (Casa, Campo, Villaggio)"
 	_map_btn.pressed.connect(func() -> void: map_pressed.emit())
 	row2.add_child(_map_btn)
 
-	_field_btn = _make_compact_button("Campo", Color(0.26, 0.50, 0.28))
-	_field_btn.tooltip_text = "Vai al Campo #1"
+	_field_btn = _make_compact_button("Campo", "green")
+	_field_btn.tooltip_text = "Torna al Campo #1"
 	_field_btn.pressed.connect(func() -> void: field_pressed.emit())
 	_field_btn.visible = false
 	row2.add_child(_field_btn)
 
-	_house_btn = _make_compact_button("Casa", Color(0.54, 0.34, 0.22))
+	_house_btn = _make_compact_button("Casa", "parchment")
 	_house_btn.tooltip_text = "Entra in Casa (Letto & Barometro)"
 	_house_btn.pressed.connect(func() -> void: house_pressed.emit())
 	_house_btn.visible = false
 	row2.add_child(_house_btn)
 
-	_season_btn = _make_compact_button("Stag. >", Color(0.38, 0.28, 0.20))
+	_season_btn = _make_compact_button("Stag. >", "parchment")
 	_season_btn.tooltip_text = "Cambia stagione per testare colture fuori stagione"
 	_season_btn.pressed.connect(func() -> void: season_cycle_pressed.emit())
 	row2.add_child(_season_btn)
 
-	_sleep_btn = _make_compact_button("Dormi", Color(0.24, 0.38, 0.56))
+	_sleep_btn = _make_compact_button("Dormi", "gold")
 	_sleep_btn.tooltip_text = "Passa al giorno successivo e apri il Riepilogo"
 	_sleep_btn.pressed.connect(func() -> void: sleep_pressed.emit())
 	row2.add_child(_sleep_btn)
@@ -148,34 +172,18 @@ func set_screen_mode(mode: String) -> void:
 	_sleep_btn.visible = (mode == "field")
 
 
-func _make_pill_label(txt: String, col: Color) -> Label:
+func _make_ink_label(txt: String, col: Color, size_px: int = 12) -> Label:
 	var lbl := Label.new()
 	lbl.text = txt
-	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_font_size_override("font_size", size_px)
 	lbl.add_theme_color_override("font_color", col)
 	return lbl
 
 
-func _make_compact_button(txt: String, bg: Color) -> Button:
+func _make_compact_button(txt: String, variant: String = "parchment") -> Button:
 	var btn := Button.new()
 	btn.text = txt
-	btn.add_theme_font_size_override("font_size", 11)
-	btn.focus_mode = Control.FOCUS_NONE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.corner_radius_top_left = 4
-	sb.corner_radius_top_right = 4
-	sb.corner_radius_bottom_left = 4
-	sb.corner_radius_bottom_right = 4
-	sb.content_margin_left = 7
-	sb.content_margin_right = 7
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 3
-	btn.add_theme_stylebox_override("normal", sb)
-	var sb_hover := sb.duplicate()
-	sb_hover.bg_color = bg.lightened(0.15)
-	btn.add_theme_stylebox_override("hover", sb_hover)
-	btn.add_theme_stylebox_override("pressed", sb_hover)
+	StardewUI.style_button(btn, variant, 11, 7.0, 3.0)
 	return btn
 
 
@@ -185,14 +193,23 @@ func update_state(tw: TimeWeatherManager, sim: GridSimulation, coins_val: int = 
 		var t_cur: int = int(tw.get_current_temperature())
 		var t_min: int = int(tw.temp_min)
 		var t_max: int = int(tw.temp_max)
-		_weather_label.text = "%s %d° (%d°/%d°)" % [tw.get_weather_icon_text(), t_cur, t_min, t_max]
+		_weather_label.text = "%d° (%d°/%d°)" % [t_cur, t_min, t_max]
 		_clock_btn.text = tw.get_formatted_time()
+		var wt: String = str(tw.weather_type)
+		if wt == "pioggia":
+			_weather_icon.texture = StardewUI.load_hud_icon("weather_rain")
+		elif wt == "nuvoloso":
+			_weather_icon.texture = StardewUI.load_hud_icon("weather_cloud")
+		elif wt == "gelata":
+			_weather_icon.texture = StardewUI.load_hud_icon("weather_frost")
+		else:
+			_weather_icon.texture = StardewUI.load_hud_icon("weather_sun")
 
 	var resolved_coins: int = coins_val if coins_val >= 0 else (sim.coins if sim != null else 0)
 	var resolved_energy: int = energy_val if energy_val >= 0 else (sim.energy if sim != null else 0)
 	var resolved_max_energy: int = max_energy_val if max_energy_val > 0 else (sim.max_energy if sim != null else 100)
 
-	_coins_label.text = "%d €" % resolved_coins
+	_coins_label.text = "%d" % resolved_coins
 	if not location_override.is_empty():
 		_field_label.text = location_override
 	elif sim != null:
@@ -200,3 +217,15 @@ func update_state(tw: TimeWeatherManager, sim: GridSimulation, coins_val: int = 
 	_energy_bar.max_value = resolved_max_energy
 	_energy_bar.value = resolved_energy
 	_energy_label.text = "%d/%d" % [resolved_energy, resolved_max_energy]
+
+	# Authentic Stardew Energy Bar color ramp (emerald -> golden -> crimson)
+	var pct: float = float(resolved_energy) / maxf(1.0, float(resolved_max_energy))
+	if pct < 0.25:
+		_energy_fill_sb.bg_color = Color(0.84, 0.22, 0.18)
+		_energy_label.add_theme_color_override("font_color", StardewUI.INK_RED)
+	elif pct < 0.55:
+		_energy_fill_sb.bg_color = Color(0.90, 0.72, 0.16)
+		_energy_label.add_theme_color_override("font_color", StardewUI.INK_GOLD)
+	else:
+		_energy_fill_sb.bg_color = Color(0.32, 0.74, 0.24)
+		_energy_label.add_theme_color_override("font_color", StardewUI.INK_GREEN)

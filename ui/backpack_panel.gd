@@ -57,22 +57,8 @@ func _init() -> void:
 
 
 func _build_ui() -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.16, 0.11, 0.09, 0.97)
-	sb.border_width_top = 2
-	sb.border_width_bottom = 2
-	sb.border_width_left = 2
-	sb.border_width_right = 2
-	sb.border_color = Color(0.64, 0.47, 0.30, 1.0)
-	sb.corner_radius_top_left = 8
-	sb.corner_radius_top_right = 8
-	sb.corner_radius_bottom_left = 8
-	sb.corner_radius_bottom_right = 8
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 10
-	add_theme_stylebox_override("panel", sb)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_theme_stylebox_override("panel", StardewUI.make_panel(12.0, 12.0, 10.0, 12.0))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 6)
@@ -88,14 +74,10 @@ func _build_ui() -> void:
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_lbl.add_theme_font_size_override("font_size", 12)
-	title_lbl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.70))
+	title_lbl.add_theme_color_override("font_color", StardewUI.INK_HEADER)
 	header.add_child(title_lbl)
 
-	var close_btn := Button.new()
-	close_btn.text = "X"
-	close_btn.custom_minimum_size = Vector2(28, 26)
-	close_btn.focus_mode = Control.FOCUS_NONE
-	close_btn.add_theme_font_size_override("font_size", 11)
+	var close_btn: Button = StardewUI.make_close_button(26.0)
 	close_btn.pressed.connect(func() -> void:
 		_clear_selection()
 		visible = false
@@ -103,11 +85,13 @@ func _build_ui() -> void:
 	)
 	header.add_child(close_btn)
 
+	vbox.add_child(StardewUI.make_divider())
+
 	# Section 1: Hotbar Rapida (6 slots)
 	var hb_title := Label.new()
 	hb_title.text = "Hotbar Rapida (6 slot)"
 	hb_title.add_theme_font_size_override("font_size", 11)
-	hb_title.add_theme_color_override("font_color", Color(0.86, 0.79, 0.66))
+	hb_title.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	vbox.add_child(hb_title)
 
 	var hb_row := HBoxContainer.new()
@@ -123,7 +107,7 @@ func _build_ui() -> void:
 	var bp_title := Label.new()
 	bp_title.text = "Zaino (24 slot)"
 	bp_title.add_theme_font_size_override("font_size", 11)
-	bp_title.add_theme_color_override("font_color", Color(0.86, 0.79, 0.66))
+	bp_title.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	vbox.add_child(bp_title)
 
 	var bp_grid := GridContainer.new()
@@ -137,25 +121,11 @@ func _build_ui() -> void:
 		bp_grid.add_child(slot_ui["button"] as Button)
 		_backpack_slots.append(slot_ui)
 
-	# Info Strip
+	# Info Strip (Recessed tan-parchment Stardew tooltip card!)
 	var info_panel := PanelContainer.new()
 	info_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var info_sb := StyleBoxFlat.new()
-	info_sb.bg_color = Color(0.11, 0.08, 0.07, 0.94)
-	info_sb.border_width_top = 1
-	info_sb.border_width_bottom = 1
-	info_sb.border_width_left = 1
-	info_sb.border_width_right = 1
-	info_sb.border_color = Color(0.36, 0.27, 0.19, 1.0)
-	info_sb.corner_radius_top_left = 5
-	info_sb.corner_radius_top_right = 5
-	info_sb.corner_radius_bottom_left = 5
-	info_sb.corner_radius_bottom_right = 5
-	info_sb.content_margin_left = 8
-	info_sb.content_margin_right = 8
-	info_sb.content_margin_top = 6
-	info_sb.content_margin_bottom = 6
-	info_panel.add_theme_stylebox_override("panel", info_sb)
+	info_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	info_panel.add_theme_stylebox_override("panel", StardewUI.make_subpanel(10.0, 10.0, 7.0, 7.0))
 	vbox.add_child(info_panel)
 
 	var info_hbox := HBoxContainer.new()
@@ -170,17 +140,17 @@ func _build_ui() -> void:
 	_info_title_lbl = Label.new()
 	_info_title_lbl.text = "Seleziona uno slot"
 	_info_title_lbl.add_theme_font_size_override("font_size", 12)
-	_info_title_lbl.add_theme_color_override("font_color", Color(0.98, 0.92, 0.74))
+	_info_title_lbl.add_theme_color_override("font_color", StardewUI.INK_HEADER)
 	info_text_vbox.add_child(_info_title_lbl)
 
 	_info_detail_lbl = Label.new()
 	_info_detail_lbl.text = "Tocca due slot per scambiare strumenti, semi o raccolti."
 	_info_detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info_detail_lbl.add_theme_font_size_override("font_size", 11)
-	_info_detail_lbl.add_theme_color_override("font_color", Color(0.82, 0.78, 0.70))
+	_info_detail_lbl.add_theme_color_override("font_color", StardewUI.INK_PRIMARY)
 	info_text_vbox.add_child(_info_detail_lbl)
 
-	_eat_btn = _make_action_button("Mangia (+10)", Color(0.28, 0.56, 0.30))
+	_eat_btn = _make_action_button("Mangia (+10)", "green")
 	_eat_btn.custom_minimum_size = Vector2(96, 34)
 	_eat_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_eat_btn.visible = false
@@ -190,7 +160,7 @@ func _build_ui() -> void:
 	)
 	info_hbox.add_child(_eat_btn)
 
-	_repair_btn = _make_action_button("Ripara (15 €)", Color(0.24, 0.52, 0.62))
+	_repair_btn = _make_action_button("Ripara (15 €)", "gold")
 	_repair_btn.custom_minimum_size = Vector2(96, 34)
 	_repair_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_repair_btn.visible = false
@@ -205,46 +175,30 @@ func _build_ui() -> void:
 	action_row.add_theme_constant_override("separation", 5)
 	vbox.add_child(action_row)
 
-	var sell_btn: Button = _make_action_button("Vendi Raccolti", Color(0.62, 0.44, 0.16))
+	var sell_btn: Button = _make_action_button("Vendi Raccolti", "gold")
 	sell_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sell_btn.pressed.connect(func() -> void: sell_crops_requested.emit())
 	action_row.add_child(sell_btn)
 
-	var refill_btn: Button = _make_action_button("+Semi Test", Color(0.26, 0.50, 0.28))
+	var refill_btn: Button = _make_action_button("+Semi Test", "green")
 	refill_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	refill_btn.pressed.connect(func() -> void: refill_seeds_requested.emit())
 	action_row.add_child(refill_btn)
 
-	var save_btn: Button = _make_action_button("Salva", Color(0.26, 0.42, 0.58))
+	var save_btn: Button = _make_action_button("Salva", "parchment")
 	save_btn.pressed.connect(func() -> void: save_requested.emit())
 	action_row.add_child(save_btn)
 
-	var reset_btn: Button = _make_action_button("Reset", Color(0.56, 0.24, 0.22))
+	var reset_btn: Button = _make_action_button("Reset", "red")
 	reset_btn.pressed.connect(func() -> void: reset_requested.emit())
 	action_row.add_child(reset_btn)
 
 
-func _make_action_button(txt: String, bg: Color) -> Button:
+func _make_action_button(txt: String, variant: String = "parchment") -> Button:
 	var btn := Button.new()
 	btn.text = txt
 	btn.custom_minimum_size = Vector2(0, 32)
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 11)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_width_bottom = 2
-	sb.border_color = bg.lightened(0.25)
-	sb.corner_radius_top_left = 4
-	sb.corner_radius_top_right = 4
-	sb.corner_radius_bottom_left = 4
-	sb.corner_radius_bottom_right = 4
-	sb.content_margin_left = 6
-	sb.content_margin_right = 6
-	btn.add_theme_stylebox_override("normal", sb)
-	var sb_hover: StyleBoxFlat = sb.duplicate() as StyleBoxFlat
-	sb_hover.bg_color = bg.lightened(0.14)
-	btn.add_theme_stylebox_override("hover", sb_hover)
-	btn.add_theme_stylebox_override("pressed", sb_hover)
+	StardewUI.style_button(btn, variant, 11, 7.0, 3.0)
 	return btn
 
 
@@ -490,25 +444,8 @@ func _update_slot_visual(ui: Dictionary, container: String, index: int) -> void:
 				freshness_lbl.visible = false
 
 	var is_sel: bool = (_selected_container == container and _selected_index == index)
-	var sb := StyleBoxFlat.new()
-	if is_sel:
-		sb.bg_color = Color(0.22, 0.36, 0.40) if occupied else Color(0.18, 0.28, 0.32)
-		sb.border_width_top = 2
-		sb.border_width_bottom = 2
-		sb.border_width_left = 2
-		sb.border_width_right = 2
-		sb.border_color = Color(0.38, 0.94, 0.98)
-	else:
-		sb.bg_color = Color(0.26, 0.19, 0.14) if occupied else Color(0.14, 0.10, 0.08)
-		sb.border_width_top = 1
-		sb.border_width_bottom = 1
-		sb.border_width_left = 1
-		sb.border_width_right = 1
-		sb.border_color = Color(0.42, 0.31, 0.22) if container == "hotbar" else Color(0.32, 0.23, 0.17)
-	sb.corner_radius_top_left = 4
-	sb.corner_radius_top_right = 4
-	sb.corner_radius_bottom_left = 4
-	sb.corner_radius_bottom_right = 4
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var sb: StyleBox = StardewUI.make_slot_box(is_sel, occupied)
 	btn.add_theme_stylebox_override("normal", sb)
 	btn.add_theme_stylebox_override("hover", sb)
 	btn.add_theme_stylebox_override("pressed", sb)
