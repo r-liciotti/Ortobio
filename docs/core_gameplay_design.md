@@ -18,6 +18,8 @@ Un simulatore agricolo 2D pixel art verticale per Android, ispirato al calore e 
 - [x] **Niente minigioco pesca o simulatore di appuntamenti con 30 NPC:** restiamo snelli e focalizzati sul lavoro contadino e sulla tenuta.
 - [x] **Niente timer pay-to-wait o punizioni estreme:** gli animali non muoiono se salti un giorno; fare tardi la sera non ti fa perdere soldi.
 
+- [x] **Stile Visivo & Profondità 2.5D (Riferimento *Eastward* & *Core Keeper*):** restiamo sul motore **2D puro `16×16`** (60 FPS su Android, zero riscrittura) ma con **profondità tridimensionale stile *Eastward* / *Core Keeper***: sprite `3/4` volumetrici (o pre-renderizzati da 3D/Voxel in Blockbench/Blender) abbinati a **Normal Map 2D (`CanvasTexture`)** e **luci dinamiche leggere (`DirectionalLight2D` solare + `PointLight2D` su lampioni/camino/finestre)**.
+
 > **✏️ Note Riccardo:**
 > - *(Scrivi qui eventuali regole da aggiungere o cambiare)*
 
@@ -211,8 +213,20 @@ Al posto di un semplice pulsante "Vendi", al Mercato del Villaggio gestisci una 
 - [x] **Rimedi Clima progressivi:** *Campana di Vetro* (`1×1`) → *Telo TNT* (`1×1`) → *Tunnel Basso* (`1×4`) → *Serra Fredda* (`4×4`); *Barometro / Stazione Meteo* in Casa (previsioni a 2–3 giorni).
 - [x] **Automazione:** *Irrigatore Base (`3×3`)* → *Irrigazione a Goccia*.
 
+### 6.3 Mappa Generale, Zone (fino a 3 Orti/Recinti) & Spostamento col Trattorino (Decisioni Confermate)
+- [x] **Mappa Generale Illustrata con Pan & Zoom:** mappa 16-bit stile *Stardew Valley* esplorabile con trascinamento e pinch/wheel zoom, partenza con vista ampia sulla valle e pin interattivi sugli edifici/zone.
+- [x] **Sblocco → Acquisto dei Nuovi Terreni:** ogni nuovo orto, fattoria o struttura va **prima sbloccato** (tramite Livello Villaggio / traguardi) e **poi acquistato** (monete / materiali).
+- [x] **Gerarchia `Zona sulla Mappa → fino a 3 Orti / Recinti separati`:**
+  - Sulla Mappa Generale sono presenti poche **Zone geografiche** con microclima proprio (*Tenuta di Casa*, *Colline Est*, *Altopiano Nord*, *Fattoria*).
+  - Dentro ciascuna Zona agricola il giocatore può sbloccare e comprare **fino a 3 orti separati** (e nella Zona Fattoria fino a 3 recinti/strutture).
+  - La schermata di gioco mostra **sempre un solo orto o una sola fattoria alla volta**.
+- [x] **Veicolo Diegetico (Stradina + Piccolo Trattore in cima allo schermo):**
+  - Nella fascia superiore di ogni orto/fattoria corre una **stradina sterrata** con parcheggiato il **piccolo trattore su ruote** del contadino.
+  - Toccando il trattore, il contadino ci sale sopra con un'animazione dedicata (~1–2 secondi) e apre la **scelta di destinazione** (cambiare orto nella stessa zona oppure aprire la Mappa Generale per raggiungere Casa, Villaggio o altre Zone).
+  - Nessuna scorciatoia ridondante nella barra superiore per gli spostamenti: il trattore è il vero mezzo di viaggio nel mondo di gioco (e in futuro potrà essere potenziato, es. con rimorchio/baule extra).
+
 > **✏️ Note Riccardo:**
-> - *(Tutte le 8 decisioni confermate e integrate!)*
+> - *(Confermate: Zone con fino a 3 orti/recinti ciascuna, doppio step Sblocco → Acquisto, e spostamento diegetico tramite stradina + trattorino in cima al campo!)*
 
 ---
 
