@@ -21,13 +21,13 @@ class VillageWorld extends Control:
 	signal tractor_tapped
 
 	const TILE := 16.0
-	const MAP_W := 24
+	const MAP_W := 34
 	const MAP_H := 28
 	const FARMER_W := 24.0
 	const FARMER_H := 28.0
-	const FARMER_SPEED := 86.0
-	const TRACTOR_POS := Vector2(12.0 * TILE, 1.15 * TILE)
-	const TRACTOR_HIT := Rect2(10.5 * TILE, 0.0, 3.0 * TILE, 2.2 * TILE)
+	const FARMER_SPEED := 92.0
+	const TRACTOR_POS := Vector2(17.0 * TILE, 1.15 * TILE)
+	const TRACTOR_HIT := Rect2(15.5 * TILE, 0.0, 3.0 * TILE, 2.2 * TILE)
 
 	var village_atlas: Texture2D = null
 	var farmer_sheet: Texture2D = null
@@ -42,12 +42,19 @@ class VillageWorld extends Control:
 		"alpha": 0.28,
 	}
 
-	var farmer_pos: Vector2 = Vector2(12.0 * TILE, 8.2 * TILE)
+	var farmer_pos: Vector2 = Vector2(17.0 * TILE, 9.2 * TILE)
 	var farmer_facing_left: bool = false
 	var _path: Array[Vector2] = []
 	var _walk_phase: float = 0.0
 	var _anim_time: float = 0.0
-	var _camera_pos: Vector2 = Vector2(12.0 * TILE, 10.5 * TILE)
+	var _camera_pos: Vector2 = Vector2(17.0 * TILE, 10.8 * TILE)
+
+	# Hold-and-Drag floating thumb joystick state
+	var _drag_active: bool = false
+	var _drag_moved: bool = false
+	var _drag_origin: Vector2 = Vector2.ZERO
+	var _drag_current: Vector2 = Vector2.ZERO
+	var _drag_dir: Vector2 = Vector2.ZERO
 
 	var _pending_interaction: Dictionary = {}
 	var _blocked: Dictionary = {} # Vector2i -> true
@@ -158,9 +165,9 @@ class VillageWorld extends Control:
 		_stalls.clear()
 		_npcs.clear()
 
-		# Perimeter borders (open north entrance at x=10..13)
+		# Perimeter borders (open north entrance at x=15..18)
 		for gx: int in range(MAP_W):
-			if gx < 10 or gx > 13:
+			if gx < 15 or gx > 18:
 				_blocked[Vector2i(gx, 0)] = true
 				_blocked[Vector2i(gx, 1)] = true
 				_blocked[Vector2i(gx, 2)] = true
@@ -169,70 +176,76 @@ class VillageWorld extends Control:
 			_blocked[Vector2i(0, gy)] = true
 			_blocked[Vector2i(MAP_W - 1, gy)] = true
 
-		# === NORTH TERRACE RETAINING WALL (y = 6) with 3 stone stairways (x=5, x=10..13, x=18) ===
+		# === NORTH TERRACE RETAINING WALL (y = 6) with 3 wide stone stairways (x=7..8, x=15..18, x=25..26) ===
 		for gx: int in range(1, MAP_W - 1):
-			if gx != 5 and (gx < 10 or gx > 13) and gx != 18:
-				_blocked[Vector2i(gx, 6)] = true
+			if (gx >= 7 and gx <= 8) or (gx >= 15 and gx <= 18) or (gx >= 25 and gx <= 26):
+				continue
+			_blocked[Vector2i(gx, 6)] = true
 
-		# === SOUTH TERRACE RETAINING WALL (y = 21) with central stone stairway (x=10..13) + Lv.2 East stairway (x=18) ===
+		# === SOUTH TERRACE RETAINING WALL (y = 21) with central stairway (x=15..18) + Lv.2 East stairway (x=25..26) ===
 		var v_lv: int = GameState.village_level
 		for gx: int in range(1, MAP_W - 1):
-			if gx >= 10 and gx <= 13:
+			if gx >= 15 and gx <= 18:
 				continue
-			if v_lv >= 2 and (gx == 18 or gx == 19):
+			if v_lv >= 2 and (gx == 25 or gx == 26):
 				continue
 			_blocked[Vector2i(gx, 21)] = true
 
-		# === UPPER TERRACE: MUNICIPIO (Town Hall, West) & HALF-TIMBERED FARMHOUSE (East) ===
+		# === UPPER TERRACE: MUNICIPIO (West Civic Hill) & HALF-TIMBERED FARMHOUSE (East Hill) ===
 		if town_hall_tex != null:
-			_props.append({"gx": 1.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(0, 0, 80, 96), "tex": town_hall_tex, "sort_y": 5.95 * TILE})
+			_props.append({"gx": 5.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(0, 0, 80, 96), "tex": town_hall_tex, "sort_y": 5.95 * TILE})
 		else:
-			_props.append({"gx": 1.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(0, 208, 80, 96), "sort_y": 5.95 * TILE})
-		_mark_blocked_rect(2, 3, 4, 3)
-		_props.append({"gx": 17.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(80, 208, 80, 96), "sort_y": 5.95 * TILE})
-		_mark_blocked_rect(18, 3, 4, 3)
+			_props.append({"gx": 5.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(0, 208, 80, 96), "sort_y": 5.95 * TILE})
+		_mark_blocked_rect(6, 3, 4, 3)
+		_props.append({"gx": 23.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(80, 208, 80, 96), "sort_y": 5.95 * TILE})
+		_mark_blocked_rect(24, 3, 4, 3)
 
-		# === CENTRAL MARKET PLAZA LANDMARKS ===
+		# === CENTRAL MARKET PLAZA LANDMARKS (x=10..23, y=7..20) ===
 		# Central Stone Well & Community Bulletin Board
-		_props.append({"gx": 11, "gy": 12, "w": 2, "h": 2, "src": Rect2(48, 16, 32, 32), "sort_y": 13.85 * TILE})
-		_mark_blocked_rect(11, 13, 2, 1)
-		_props.append({"gx": 14, "gy": 8, "w": 2, "h": 2, "src": Rect2(80, 16, 32, 32), "sort_y": 9.85 * TILE})
-		_mark_blocked_rect(14, 9, 2, 1)
+		_props.append({"gx": 16, "gy": 12, "w": 2, "h": 2, "src": Rect2(48, 16, 32, 32), "sort_y": 13.85 * TILE})
+		_mark_blocked_rect(16, 13, 2, 1)
+		_props.append({"gx": 19, "gy": 8, "w": 2, "h": 2, "src": Rect2(80, 16, 32, 32), "sort_y": 9.85 * TILE})
+		_mark_blocked_rect(19, 9, 2, 1)
 
-		# Eastward Street Lanterns (frame the plaza festoon string lights & lakeside!)
+		# Eastward Street Lanterns (frame the plaza festoon string lights, east avenue & lakeside!)
 		for lp: Vector2i in [
-			Vector2i(8, 8), Vector2i(15, 8),
-			Vector2i(8, 15), Vector2i(15, 15),
-			Vector2i(7, 22), Vector2i(16, 22),
+			Vector2i(13, 8), Vector2i(20, 8),
+			Vector2i(13, 15), Vector2i(20, 15),
+			Vector2i(6, 12), Vector2i(27, 12),
+			Vector2i(12, 22), Vector2i(21, 22),
 		]:
 			_props.append({"gx": lp.x, "gy": lp.y - 1, "w": 1, "h": 2, "src": Rect2(32, 16, 16, 32), "sort_y": (float(lp.y) + 0.85) * TILE, "lantern": true})
 			_blocked[lp] = true
 
 		# Terracotta potted street bushes framing shop doors & stairways
-		for bp: Vector2i in [Vector2i(9, 7), Vector2i(14, 7), Vector2i(6, 10), Vector2i(17, 10), Vector2i(6, 17), Vector2i(17, 17)]:
+		for bp: Vector2i in [
+			Vector2i(14, 7), Vector2i(19, 7),
+			Vector2i(9, 10), Vector2i(24, 10),
+			Vector2i(9, 17), Vector2i(24, 17),
+		]:
 			_props.append({"gx": bp.x, "gy": bp.y, "w": 1, "h": 1, "src": Rect2(16, 16, 16, 16), "sort_y": (float(bp.y) + 0.85) * TILE})
 			_blocked[bp] = true
 
 		# Cozy park benches around the central well & lakeside
-		_props.append({"gx": 8, "gy": 13, "w": 2, "h": 1, "src": Rect2(192, 16, 32, 16), "sort_y": 13.85 * TILE})
-		_mark_blocked_rect(8, 13, 2, 1)
-		_props.append({"gx": 14, "gy": 13, "w": 2, "h": 1, "src": Rect2(192, 16, 32, 16), "sort_y": 13.85 * TILE})
-		_mark_blocked_rect(14, 13, 2, 1)
-		_props.append({"gx": 5, "gy": 23, "w": 2, "h": 1, "src": Rect2(192, 16, 32, 16), "sort_y": 23.85 * TILE})
-		_mark_blocked_rect(5, 23, 2, 1)
+		_props.append({"gx": 13, "gy": 13, "w": 2, "h": 1, "src": Rect2(192, 16, 32, 16), "sort_y": 13.85 * TILE})
+		_mark_blocked_rect(13, 13, 2, 1)
+		_props.append({"gx": 19, "gy": 13, "w": 2, "h": 1, "src": Rect2(192, 16, 32, 16), "sort_y": 13.85 * TILE})
+		_mark_blocked_rect(19, 13, 2, 1)
+		_props.append({"gx": 10, "gy": 23, "w": 2, "h": 1, "src": Rect2(192, 16, 32, 16), "sort_y": 23.85 * TILE})
+		_mark_blocked_rect(10, 23, 2, 1)
 
 		# Crates & iron-hooped barrels near stalls/shops
-		for cp: Vector2i in [Vector2i(6, 9), Vector2i(17, 9), Vector2i(6, 16), Vector2i(17, 16)]:
+		for cp: Vector2i in [Vector2i(7, 15), Vector2i(25, 9), Vector2i(25, 16)]:
 			_props.append({"gx": cp.x, "gy": cp.y, "w": 1, "h": 1, "src": Rect2(112, 16, 16, 16), "sort_y": (float(cp.y) + 0.85) * TILE})
 			_blocked[cp] = true
 
-		# Majestic 48x64 Stardew Oak & Pine Trees framing the terraces & lakeside park
+		# Majestic 48x64 Stardew Oak & Pine Trees framing the wide village & lakeside park
 		var oak_spots: Array[Vector2i] = [
-			Vector2i(6, 2), Vector2i(16, 2),
-			Vector2i(0, 7), Vector2i(22, 7),
-			Vector2i(0, 18), Vector2i(22, 18),
-			Vector2i(2, 22), Vector2i(19, 22),
-			Vector2i(4, 25), Vector2i(17, 25),
+			Vector2i(11, 2), Vector2i(21, 2),
+			Vector2i(1, 7), Vector2i(31, 7),
+			Vector2i(1, 18), Vector2i(31, 18),
+			Vector2i(6, 22), Vector2i(24, 22),
+			Vector2i(8, 25), Vector2i(22, 25),
 		]
 		for tp: Vector2i in oak_spots:
 			_props.append({
@@ -243,9 +256,9 @@ class VillageWorld extends Control:
 			_blocked[Vector2i(tp.x + 1, tp.y + 1)] = true
 
 		var pine_spots: Array[Vector2i] = [
-			Vector2i(0, 2), Vector2i(22, 2),
-			Vector2i(0, 12), Vector2i(22, 12),
-			Vector2i(1, 24), Vector2i(21, 24),
+			Vector2i(1, 2), Vector2i(31, 2),
+			Vector2i(1, 12), Vector2i(31, 12),
+			Vector2i(3, 24), Vector2i(30, 24),
 		]
 		for pp: Vector2i in pine_spots:
 			_props.append({
@@ -257,51 +270,51 @@ class VillageWorld extends Control:
 
 		# Ambient pastel butterflies near flowerbeds & lakeside
 		_butterflies = [
-			{"pos": Vector2(7.0 * TILE, 22.5 * TILE), "home": Vector2(7.5 * TILE, 22.8 * TILE), "col": Color(1.0, 0.90, 0.42), "phase": 0.4},
-			{"pos": Vector2(16.0 * TILE, 22.6 * TILE), "home": Vector2(16.2 * TILE, 23.0 * TILE), "col": Color(0.98, 0.68, 0.82), "phase": 2.1},
-			{"pos": Vector2(8.0 * TILE, 5.2 * TILE), "home": Vector2(8.0 * TILE, 5.2 * TILE), "col": Color(0.68, 0.90, 1.0), "phase": 4.0},
+			{"pos": Vector2(12.0 * TILE, 22.5 * TILE), "home": Vector2(12.5 * TILE, 22.8 * TILE), "col": Color(1.0, 0.90, 0.42), "phase": 0.4},
+			{"pos": Vector2(21.0 * TILE, 22.6 * TILE), "home": Vector2(21.2 * TILE, 23.0 * TILE), "col": Color(0.98, 0.68, 0.82), "phase": 2.1},
+			{"pos": Vector2(13.0 * TILE, 5.2 * TILE), "home": Vector2(13.0 * TILE, 5.2 * TILE), "col": Color(0.68, 0.90, 1.0), "phase": 4.0},
 		]
 
-		# South Pond blocked water (x=8..15, y=23..25, with wooden pier at x=11..12, y=22..23)
-		_mark_blocked_rect(8, 23, 8, 3)
-		_blocked.erase(Vector2i(11, 23))
-		_blocked.erase(Vector2i(12, 23))
+		# South Pond blocked water (x=13..20, y=23..25, with wooden pier at x=16..17, y=22..23)
+		_mark_blocked_rect(13, 23, 8, 3)
+		_blocked.erase(Vector2i(16, 23))
+		_blocked.erase(Vector2i(17, 23))
 
-		# === 4 DISTINCT VILLAGE SHOPS (80x96 3/4 Stardew) & PLAYER MARKET STALL ===
+		# === 4 WELL-SPACED VILLAGE SHOPS & PLAYER MARKET STALL (West Artisan -> Center Plaza -> East Market!) ===
 		_stalls = [
 			{
 				"id": "player_stall",
 				"name": "La Tua Bancarella",
 				"desc": "Esponi i tuoi raccolti freschi nelle cassette per venderli agli abitanti del borgo!",
-				"gx": 2, "gy": 8, "w": 4, "h": 3, "src": Rect2(128, 48, 64, 48),
-				"stand_tile": Vector2i(4, 11),
-			},
-			{
-				"id": "seed_stall",
-				"name": "Serra & Semi di Nonno Piero",
-				"desc": "Semi di stagione freschi, piantine, Compost e consigli agronomici.",
-				"gx": 18, "gy": 7, "w": 4, "h": 4,
-				"draw_x": 17.5, "draw_y": 5.375, "draw_w": 5.0, "draw_h": 6.0,
-				"src": Rect2(160, 208, 80, 96),
-				"stand_tile": Vector2i(20, 11),
+				"gx": 9, "gy": 8, "w": 4, "h": 3, "src": Rect2(128, 48, 64, 48),
+				"stand_tile": Vector2i(11, 11),
 			},
 			{
 				"id": "smith_stall",
 				"name": "Fucina di Mastro Bruno",
-				"desc": "Ripara subito Vanga, Rastrello e Annaffiatoio usurati. Al Villaggio Lv. 2 sbloccherai gli attrezzi in Ferro!",
-				"gx": 2, "gy": 14, "w": 4, "h": 4,
-				"draw_x": 1.5, "draw_y": 12.375, "draw_w": 5.0, "draw_h": 6.0,
+				"desc": "Ripara subito Vanga, Rastrello e Annaffiatoio usurati. Al Villaggio Lv. 2 ottieni lo sconto del 15%!",
+				"gx": 3, "gy": 14, "w": 4, "h": 4,
+				"draw_x": 2.5, "draw_y": 12.375, "draw_w": 5.0, "draw_h": 6.0,
 				"src": Rect2(240, 208, 80, 96),
-				"stand_tile": Vector2i(4, 18),
+				"stand_tile": Vector2i(5, 18),
+			},
+			{
+				"id": "seed_stall",
+				"name": "Serra & Semi di Nonno Piero",
+				"desc": "Semi di stagione freschi, concimi N-P-K, Teli TNT, Campane e Irrigatori!",
+				"gx": 26, "gy": 7, "w": 4, "h": 4,
+				"draw_x": 25.5, "draw_y": 5.375, "draw_w": 5.0, "draw_h": 6.0,
+				"src": Rect2(160, 208, 80, 96),
+				"stand_tile": Vector2i(28, 11),
 			},
 			{
 				"id": "wholesale_stall",
 				"name": "Emporio Grossista — Gina",
 				"desc": "Ritiro immediato di tutti i raccolti nello Zaino all'ingrosso se ti servono monete al volo.",
-				"gx": 18, "gy": 14, "w": 4, "h": 4,
-				"draw_x": 17.5, "draw_y": 12.375, "draw_w": 5.0, "draw_h": 6.0,
+				"gx": 26, "gy": 14, "w": 4, "h": 4,
+				"draw_x": 25.5, "draw_y": 12.375, "draw_w": 5.0, "draw_h": 6.0,
 				"src": Rect2(320, 208, 80, 96),
-				"stand_tile": Vector2i(20, 18),
+				"stand_tile": Vector2i(28, 18),
 			},
 		]
 		for st: Dictionary in _stalls:
@@ -311,18 +324,18 @@ class VillageWorld extends Control:
 			var sh: int = int(st.get("h", 4))
 			_mark_blocked_rect(sgx, sgy + 1, sw, sh - 1)
 
-		# 5 Clickable Village NPCs
+		# Clickable Village NPCs across all quarters
 		_npcs = [
 			{
 				"id": "npc_piero",
 				"name": "Nonno Piero (Mercante Semi)",
 				"role": "seeds",
 				"sprite_idx": 0,
-				"pos": Vector2(20.0 * TILE, 11.2 * TILE),
-				"home": Vector2(20.0 * TILE, 11.2 * TILE),
+				"pos": Vector2(28.0 * TILE, 11.2 * TILE),
+				"home": Vector2(28.0 * TILE, 11.2 * TILE),
 				"roam": false,
 				"facing_left": true,
-				"dialogue": "Benvenuto nella mia serra! Semi freschi di stagione e buon compost biologico ti aspettano qui.",
+				"dialogue": "Benvenuto nella mia serra nel quartiere est! Semi freschi, concimi mirati e irrigatori ti aspettano qui.",
 				"stand_offset": Vector2(0.0, 16.0),
 			},
 			{
@@ -330,8 +343,8 @@ class VillageWorld extends Control:
 				"name": "Mastro Bruno (Fabbro)",
 				"role": "smith",
 				"sprite_idx": 1,
-				"pos": Vector2(4.0 * TILE, 18.2 * TILE),
-				"home": Vector2(4.0 * TILE, 18.2 * TILE),
+				"pos": Vector2(5.0 * TILE, 18.2 * TILE),
+				"home": Vector2(5.0 * TILE, 18.2 * TILE),
 				"roam": false,
 				"facing_left": false,
 				"dialogue": "Il fuoco della fucina è sempre vivo! Portami vanga, rastrello o annaffiatoio e te li rimetto a nuovo.",
@@ -342,8 +355,8 @@ class VillageWorld extends Control:
 				"name": "Gina (Emporio all'Ingrosso)",
 				"role": "wholesale",
 				"sprite_idx": 2,
-				"pos": Vector2(20.0 * TILE, 18.2 * TILE),
-				"home": Vector2(20.0 * TILE, 18.2 * TILE),
+				"pos": Vector2(28.0 * TILE, 18.2 * TILE),
+				"home": Vector2(28.0 * TILE, 18.2 * TILE),
 				"roam": false,
 				"facing_left": true,
 				"dialogue": "Hai lo zaino pieno di raccolti e vuoi vendere subito all'ingrosso? Qui all'Emporio pago in contanti!",
@@ -354,14 +367,14 @@ class VillageWorld extends Control:
 				"name": "Elena (Abitante del Borgo)",
 				"role": "villager",
 				"sprite_idx": 3,
-				"pos": Vector2(10.0 * TILE, 15.0 * TILE),
-				"home": Vector2(10.0 * TILE, 15.0 * TILE),
+				"pos": Vector2(15.0 * TILE, 15.0 * TILE),
+				"home": Vector2(15.0 * TILE, 15.0 * TILE),
 				"roam": true,
-				"waypoints": [Vector2(10.0 * TILE, 15.0 * TILE), Vector2(4.2 * TILE, 11.5 * TILE), Vector2(11.5 * TILE, 9.5 * TILE)],
+				"waypoints": [Vector2(15.0 * TILE, 15.0 * TILE), Vector2(11.2 * TILE, 11.5 * TILE), Vector2(22.5 * TILE, 11.5 * TILE)],
 				"wp_idx": 0,
 				"wait_t": 2.0,
 				"facing_left": false,
-				"dialogue": "Adoro quando accendono le lucine in piazza la sera! Passo subito dalla tua bancarella a cercare ortaggi freschi.",
+				"dialogue": "Adoro passeggiare tra la piazza e le botteghe ad est! Passo subito dalla tua bancarella a cercare ortaggi freschi.",
 				"stand_offset": Vector2(0.0, 16.0),
 			},
 			{
@@ -369,14 +382,14 @@ class VillageWorld extends Control:
 				"name": "Marco (Abitante del Borgo)",
 				"role": "villager",
 				"sprite_idx": 4,
-				"pos": Vector2(14.0 * TILE, 16.5 * TILE),
-				"home": Vector2(14.0 * TILE, 16.5 * TILE),
+				"pos": Vector2(19.0 * TILE, 16.5 * TILE),
+				"home": Vector2(19.0 * TILE, 16.5 * TILE),
 				"roam": true,
-				"waypoints": [Vector2(14.0 * TILE, 16.5 * TILE), Vector2(16.0 * TILE, 12.0 * TILE), Vector2(11.5 * TILE, 20.0 * TILE)],
+				"waypoints": [Vector2(19.0 * TILE, 16.5 * TILE), Vector2(23.5 * TILE, 14.0 * TILE), Vector2(16.5 * TILE, 20.0 * TILE)],
 				"wp_idx": 0,
 				"wait_t": 1.4,
 				"facing_left": true,
-				"dialogue": "Dalla terrazza alta si vede tutto il borgo fino al laghetto! Bel lavoro con la tua bancarella.",
+				"dialogue": "Dalla terrazza del Municipio si vede tutta la piazza fino al laghetto! Bel lavoro con la tua bancarella.",
 				"stand_offset": Vector2(0.0, 16.0),
 			},
 			{
@@ -384,8 +397,8 @@ class VillageWorld extends Control:
 				"name": "Sindaco Lorenzo (Municipio)",
 				"role": "mayor",
 				"sprite_idx": 0,
-				"pos": Vector2(5.2 * TILE, 7.1 * TILE),
-				"home": Vector2(5.2 * TILE, 7.1 * TILE),
+				"pos": Vector2(8.0 * TILE, 7.1 * TILE),
+				"home": Vector2(8.0 * TILE, 7.1 * TILE),
 				"roam": false,
 				"facing_left": false,
 				"dialogue": "Benvenuto davanti al Municipio! Parla con me quando vuoi investire per ampliare e far fiorire il nostro Borgo.",
@@ -393,30 +406,28 @@ class VillageWorld extends Control:
 			},
 		]
 
-		# === VILLAGE LV.2 PHYSICAL EXPANSION (Borgo Fiorito) ===
+		# === VILLAGE LV.2 PHYSICAL EXPANSION (Borgo Fiorito — South-East Lakeside Wing!) ===
 		if v_lv >= 2:
-			# New South-East Wing: Bottega dell'Agronomo cottage + lakeside bench + extra potted bushes!
-			_props.append({"gx": 18.0, "gy": 21.8, "w": 5.0, "h": 5.0, "src": Rect2(0, 208, 80, 96), "sort_y": 26.5 * TILE})
-			_mark_blocked_rect(18, 24, 4, 3)
-			for bp2: Vector2i in [Vector2i(10, 11), Vector2i(13, 11), Vector2i(17, 22), Vector2i(20, 22)]:
+			_props.append({"gx": 25.0, "gy": 21.8, "w": 5.0, "h": 5.0, "src": Rect2(0, 208, 80, 96), "sort_y": 26.5 * TILE})
+			_mark_blocked_rect(25, 24, 4, 3)
+			for bp2: Vector2i in [Vector2i(15, 11), Vector2i(18, 11), Vector2i(24, 22), Vector2i(28, 22)]:
 				_props.append({"gx": bp2.x, "gy": bp2.y, "w": 1, "h": 1, "src": Rect2(16, 16, 16, 16), "sort_y": (float(bp2.y) + 0.85) * TILE})
 				_blocked[bp2] = true
-			_props.append({"gx": 15, "gy": 22, "w": 2, "h": 1, "src": Rect2(192, 16, 32, 16), "sort_y": 22.85 * TILE})
-			_mark_blocked_rect(15, 22, 2, 1)
-			# New resident attracted by the expanded Borgo Lv.2!
+			_props.append({"gx": 22, "gy": 22, "w": 2, "h": 1, "src": Rect2(192, 16, 32, 16), "sort_y": 22.85 * TILE})
+			_mark_blocked_rect(22, 22, 2, 1)
 			_npcs.append({
 				"id": "npc_rosa",
 				"name": "Nonna Rosa (Nuova Abitante)",
 				"role": "villager",
 				"sprite_idx": 3,
-				"pos": Vector2(18.5 * TILE, 22.6 * TILE),
-				"home": Vector2(18.5 * TILE, 22.6 * TILE),
+				"pos": Vector2(25.5 * TILE, 22.6 * TILE),
+				"home": Vector2(25.5 * TILE, 22.6 * TILE),
 				"roam": true,
-				"waypoints": [Vector2(18.5 * TILE, 22.6 * TILE), Vector2(16.0 * TILE, 19.5 * TILE), Vector2(12.0 * TILE, 22.5 * TILE)],
+				"waypoints": [Vector2(25.5 * TILE, 22.6 * TILE), Vector2(23.0 * TILE, 19.5 * TILE), Vector2(17.0 * TILE, 22.5 * TILE)],
 				"wp_idx": 0,
 				"wait_t": 1.6,
 				"facing_left": true,
-				"dialogue": "Che meraviglia il Borgo Fiorito! Con la nuova passeggiata sul lago e i festoni vengono clienti da tutta la valle!",
+				"dialogue": "Che meraviglia il Borgo Fiorito! Con la nuova ala sul lago e i festoni vengono clienti da tutta la valle!",
 				"stand_offset": Vector2(0.0, 16.0),
 			})
 
@@ -448,24 +459,69 @@ class VillageWorld extends Control:
 		return (pos - off) / maxf(0.1, sc)
 
 	func _gui_input(event: InputEvent) -> void:
-		var tap_pos := Vector2(-1, -1)
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
-			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-				tap_pos = mb.position
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					_drag_active = true
+					_drag_moved = false
+					_drag_origin = mb.position
+					_drag_current = mb.position
+					_drag_dir = Vector2.ZERO
+				else:
+					var was_drag: bool = _drag_moved
+					var rel_pos: Vector2 = mb.position
+					_drag_active = false
+					_drag_moved = false
+					_drag_dir = Vector2.ZERO
+					if not was_drag:
+						_handle_tap(rel_pos)
+		elif event is InputEventMouseMotion and _drag_active:
+			_update_drag(event.position)
 		elif event is InputEventScreenTouch:
 			var st := event as InputEventScreenTouch
 			if st.pressed:
-				tap_pos = st.position
-		if tap_pos.x < 0.0:
-			return
+				_drag_active = true
+				_drag_moved = false
+				_drag_origin = st.position
+				_drag_current = st.position
+				_drag_dir = Vector2.ZERO
+			else:
+				var was_drag_t: bool = _drag_moved
+				var rel_pos_t: Vector2 = st.position
+				_drag_active = false
+				_drag_moved = false
+				_drag_dir = Vector2.ZERO
+				if not was_drag_t:
+					_handle_tap(rel_pos_t)
+		elif event is InputEventScreenDrag and _drag_active:
+			_update_drag(event.position)
 
+	func _update_drag(pos: Vector2) -> void:
+		_drag_current = pos
+		var delta_v: Vector2 = pos - _drag_origin
+		if delta_v.length() >= 12.0:
+			_drag_moved = true
+			_drag_dir = delta_v.normalized()
+			_path.clear()
+			_pending_interaction.clear()
+		elif _drag_moved:
+			_drag_dir = Vector2.ZERO
+
+	func _is_walkable_world_pos(wp: Vector2) -> bool:
+		var tx: int = int(floor(wp.x / TILE))
+		var ty: int = int(floor(wp.y / TILE))
+		if tx < 1 or tx >= MAP_W - 1 or ty < 1 or ty >= MAP_H - 1:
+			return false
+		return not _blocked.has(Vector2i(tx, ty))
+
+	func _handle_tap(tap_pos: Vector2) -> void:
 		var wp: Vector2 = _screen_to_world(tap_pos)
 
 		# 1. Check Tractor at north entrance
 		if TRACTOR_HIT.has_point(wp):
 			_pending_interaction = {"kind": "tractor"}
-			_walk_to_world(Vector2(12.0 * TILE, 2.5 * TILE))
+			_walk_to_world(Vector2(17.0 * TILE, 2.5 * TILE))
 			return
 
 		# 2. Check Clickable NPCs (generous tap radius = 16 native px)
@@ -478,7 +534,7 @@ class VillageWorld extends Control:
 				return
 
 		# 2.4 Check Municipio (Town Hall, upper-west terrace) -> walks to Sindaco Lorenzo!
-		if Rect2(1.5 * TILE, 0.4 * TILE, 5.0 * TILE, 6.0 * TILE).has_point(wp):
+		if Rect2(5.5 * TILE, 0.4 * TILE, 5.0 * TILE, 6.0 * TILE).has_point(wp):
 			for npc: Dictionary in _npcs:
 				if str(npc.get("role", "")) == "mayor":
 					_pending_interaction = {"kind": "npc", "data": npc}
@@ -486,10 +542,10 @@ class VillageWorld extends Control:
 					_walk_to_world(np_m + (npc["stand_offset"] as Vector2))
 					return
 
-		# 2.5 Check Community Bulletin Board (x=14..15, y=8..9)
-		if Rect2(14.0 * TILE, 8.0 * TILE, 2.0 * TILE, 2.0 * TILE).has_point(wp):
+		# 2.5 Check Community Bulletin Board (x=19..20, y=8..9)
+		if Rect2(19.0 * TILE, 8.0 * TILE, 2.0 * TILE, 2.0 * TILE).has_point(wp):
 			_pending_interaction = {"kind": "board"}
-			_walk_to_world(Vector2(14.8 * TILE, 10.4 * TILE))
+			_walk_to_world(Vector2(19.8 * TILE, 10.4 * TILE))
 			return
 
 		# 3. Check Market Stalls & Shops (uses visual draw bounds so tapping tall roofs works!)
@@ -597,14 +653,26 @@ class VillageWorld extends Control:
 	func _process(delta: float) -> void:
 		_anim_time += delta
 
-		# Move Farmer along BFS path
-		if not _path.is_empty():
+		# Move Farmer via Hold-and-Drag joystick OR BFS path
+		var walk_spd: float = FARMER_SPEED * (GameState.progression.get_walk_speed_multiplier() if GameState.progression != null else 1.0)
+		if _drag_active and _drag_moved and _drag_dir.length_squared() > 0.01:
+			var step_v: Vector2 = _drag_dir * walk_spd * delta
+			if absf(step_v.x) > 0.05:
+				farmer_facing_left = step_v.x < 0.0
+			var try_x := Vector2(farmer_pos.x + step_v.x, farmer_pos.y)
+			if _is_walkable_world_pos(try_x):
+				farmer_pos.x = try_x.x
+			var try_y := Vector2(farmer_pos.x, farmer_pos.y + step_v.y)
+			if _is_walkable_world_pos(try_y):
+				farmer_pos.y = try_y.y
+			_walk_phase += delta * 11.0
+		elif not _path.is_empty():
 			var tgt: Vector2 = _path[0]
 			var diff: Vector2 = tgt - farmer_pos
 			if diff.length() > 1.2:
 				if absf(diff.x) > 0.5:
 					farmer_facing_left = diff.x < 0.0
-				farmer_pos += diff.normalized() * minf(diff.length(), FARMER_SPEED * delta)
+				farmer_pos += diff.normalized() * minf(diff.length(), walk_spd * delta)
 				_walk_phase += delta * 11.0
 			else:
 				farmer_pos = tgt
@@ -723,45 +791,46 @@ class VillageWorld extends Control:
 				if gy <= 1:
 					draw_texture_rect_region(village_atlas, dst, _src(7, 0), tint)
 					continue
-				# North Terrace Retaining Wall & Stone Stairways (y = 6)
+				# North Terrace Retaining Wall & 3 Wide Stone Stairways (y = 6)
 				if gy == 6 and gx >= 1 and gx <= MAP_W - 2:
-					if gx == 5 or (gx >= 10 and gx <= 13) or gx == 18:
+					if (gx >= 7 and gx <= 8) or (gx >= 15 and gx <= 18) or (gx >= 25 and gx <= 26):
 						draw_texture_rect_region(village_atlas, dst, _src(13, 0), tint)
 					else:
 						draw_texture_rect_region(village_atlas, dst, _src(12, 0), tint)
 					continue
-				# South Terrace Retaining Wall & Central Stone Stairway (y = 21) + Lv.2 East Stairway (x=18..19)
+				# South Terrace Retaining Wall & Central Stone Stairway (y = 21) + Lv.2 East Stairway (x=25..26)
 				if gy == 21 and gx >= 1 and gx <= MAP_W - 2:
-					if (gx >= 10 and gx <= 13) or (GameState.village_level >= 2 and (gx == 18 or gx == 19)):
+					if (gx >= 15 and gx <= 18) or (GameState.village_level >= 2 and (gx == 25 or gx == 26)):
 						draw_texture_rect_region(village_atlas, dst, _src(13, 0), tint)
 					else:
 						draw_texture_rect_region(village_atlas, dst, _src(12, 0), tint)
 					continue
-				# South crystal-blue pond (x=8..15, y=23..25)
-				if gx >= 8 and gx <= 15 and gy >= 23 and gy <= 25:
-					var has_lily: bool = (gx == 9 and gy == 24) or (gx == 14 and gy == 25) or (gx == 13 and gy == 23)
+				# South crystal-blue pond (x=13..20, y=23..25)
+				if gx >= 13 and gx <= 20 and gy >= 23 and gy <= 25:
+					var has_lily: bool = (gx == 14 and gy == 24) or (gx == 19 and gy == 25) or (gx == 18 and gy == 23)
 					draw_texture_rect_region(village_atlas, dst, _src(9 if has_lily else 8, 0), tint)
 					continue
 
-				# Upper avenue (x=10..13, y=2..5) + Main Market Plaza (x=2..21, y=7..20) + Pier Approach
-				var in_upper_av: bool = (gx >= 10 and gx <= 13 and gy >= 2 and gy <= 5)
-				var in_plaza: bool = (gx >= 2 and gx <= 21 and gy >= 7 and gy <= 20)
-				var in_pier_path: bool = (gx >= 10 and gx <= 13 and gy == 22)
+				# Upper avenue (x=15..18, y=2..5) + Main Market Plaza & East/West Quarters (x=3..30, y=7..20) + Pier Approach
+				var in_upper_av: bool = (gx >= 15 and gx <= 18 and gy >= 2 and gy <= 5)
+				var in_plaza: bool = (gx >= 3 and gx <= 30 and gy >= 7 and gy <= 20)
+				var in_pier_path: bool = (gx >= 15 and gx <= 18 and gy == 22)
 				if in_upper_av or in_plaza or in_pier_path:
 					# Warm terracotta brick aprons in front of the 4 shops/stalls
 					var in_shop_apron: bool = (
-						(gx >= 2 and gx <= 5 and (gy == 11 or gy == 18))
-						or (gx >= 18 and gx <= 21 and (gy == 11 or gy == 18))
+						(gx >= 9 and gx <= 12 and gy == 11)
+						or (gx >= 3 and gx <= 6 and gy == 18)
+						or (gx >= 26 and gx <= 29 and (gy == 11 or gy == 18))
 					)
 					if in_shop_apron:
 						draw_texture_rect_region(village_atlas, dst, _src(14, 0), tint)
-					elif (gx == 9 and gy == 11) or (gx == 14 and gy == 11) or (gx == 9 and gy == 16) or (gx == 14 and gy == 16):
+					elif (gx == 14 and gy == 11) or (gx == 19 and gy == 11) or (gx == 14 and gy == 16) or (gx == 19 and gy == 16):
 						draw_texture_rect_region(village_atlas, dst, _src(15, 0), tint)
 					else:
 						var cob_v: int = (gx + gy) % 2
 						draw_texture_rect_region(village_atlas, dst, _src(4 + cob_v, 0), tint)
 						# Grey stone curb trim along outer plaza edges
-						if (gy == 7 or gy == 20) and (gx < 10 or gx > 13):
+						if (gy == 7 or gy == 20) and (gx < 15 or gx > 18):
 							draw_texture_rect_region(village_atlas, dst, _src(6, 0), tint)
 				else:
 					var gv: int = (gx * 5 + gy * 7) % 4
@@ -772,7 +841,7 @@ class VillageWorld extends Control:
 		draw_rect(Rect2(1.0 * TILE, 22.0 * TILE, float(MAP_W - 2) * TILE, 4.0), Color(0.0, 0.0, 0.0, 0.28))
 
 		# Organic Stardew 3/4 Lakeside Bank (pixel-crisp earthy bank lip, deep water edge, grass corners & reeds!)
-		var pond_rect := Rect2(8.0 * TILE, 23.0 * TILE, 8.0 * TILE, 3.0 * TILE)
+		var pond_rect := Rect2(13.0 * TILE, 23.0 * TILE, 8.0 * TILE, 3.0 * TILE)
 		var g_grass := Color(0.353, 0.573, 0.243) * tint
 		var g_dark := Color(0.220, 0.431, 0.188) * tint
 		var g_deep := Color(0.141, 0.298, 0.141) * tint
@@ -816,32 +885,32 @@ class VillageWorld extends Control:
 			draw_rect(Rect2(reed_p.x, reed_p.y - 6.0, 1.0, 7.0), g_deep)
 			draw_rect(Rect2(reed_p.x + 2.0, reed_p.y - 5.0, 1.0, 6.0), g_dark)
 			draw_rect(Rect2(reed_p.x - 0.5, reed_p.y - 7.0, 2.0, 2.5), bank_earth)
-		var sp_x: float = (9.0 + fmod(_anim_time * 0.6, 5.2)) * TILE
+		var sp_x: float = (14.0 + fmod(_anim_time * 0.6, 5.2)) * TILE
 		draw_rect(Rect2(sp_x, 24.4 * TILE, 3.0, 1.0), Color(0.92, 0.98, 1.0, 0.72))
-		draw_rect(Rect2(13.2 * TILE, (23.6 + sin(_anim_time * 2.0) * 0.15) * TILE, 2.0, 1.0), Color(0.92, 0.98, 1.0, 0.62))
+		draw_rect(Rect2(18.2 * TILE, (23.6 + sin(_anim_time * 2.0) * 0.15) * TILE, 2.0, 1.0), Color(0.92, 0.98, 1.0, 0.62))
 
-		# Wooden pier pilings & water reflections below pier (x=11..12)
-		for px_p: float in [11.0 * TILE + 1.0, 13.0 * TILE - 3.0]:
+		# Wooden pier pilings & water reflections below pier (x=16..17)
+		for px_p: float in [16.0 * TILE + 1.0, 18.0 * TILE - 3.0]:
 			draw_rect(Rect2(px_p, 24.0 * TILE - 1.0, 2.5, 4.5), Color(0.32, 0.19, 0.10) * tint)
 			draw_rect(Rect2(px_p, 24.0 * TILE + 3.5, 2.5, 3.5), Color(0.10, 0.24, 0.36, 0.45))
-		draw_rect(Rect2(11.0 * TILE, 23.95 * TILE, 2.0 * TILE, 3.0), Color(0.08, 0.20, 0.32, 0.38))
+		draw_rect(Rect2(16.0 * TILE, 23.95 * TILE, 2.0 * TILE, 3.0), Color(0.08, 0.20, 0.32, 0.38))
 
 		# Wooden pier drawn cleanly OVER the pond bank and UNDER the farmer!
-		draw_texture_rect_region(village_atlas, Rect2(11.0 * TILE, 22.85 * TILE, TILE, TILE + 2.0), _src(10, 0), tint)
-		draw_texture_rect_region(village_atlas, Rect2(12.0 * TILE, 22.85 * TILE, TILE, TILE + 2.0), _src(10, 0), tint)
+		draw_texture_rect_region(village_atlas, Rect2(16.0 * TILE, 22.85 * TILE, TILE, TILE + 2.0), _src(10, 0), tint)
+		draw_texture_rect_region(village_atlas, Rect2(17.0 * TILE, 22.85 * TILE, TILE, TILE + 2.0), _src(10, 0), tint)
 
-		# Raised stone flowerbeds flanking the upper cottages (+ Lv.2 plaza flowerbeds!)
-		for fx: int in [8, 9, 14, 15]:
+		# Raised stone flowerbeds flanking the upper civic terrace (+ Lv.2 plaza flowerbeds!)
+		for fx: int in [13, 14, 19, 20]:
 			draw_texture_rect_region(village_atlas, Rect2(float(fx) * TILE, 5.0 * TILE, TILE, TILE), _src(11, 0), tint)
 		if GameState.village_level >= 2:
-			for fx2: int in [7, 8, 9, 14, 15, 16]:
+			for fx2: int in [12, 13, 14, 19, 20, 21]:
 				draw_texture_rect_region(village_atlas, Rect2(float(fx2) * TILE, 20.0 * TILE, TILE, TILE), _src(11, 0), tint)
-			for cx2: int in [17, 18, 19]:
+			for cx2: int in [24, 25, 26]:
 				draw_texture_rect_region(village_atlas, Rect2(float(cx2) * TILE, 22.0 * TILE, TILE, TILE), _src(5, 0), tint)
 
 		# Wooden fences framing the north road
 		for fx: int in range(1, MAP_W - 1):
-			if fx < 10 or fx > 13:
+			if fx < 15 or fx > 18:
 				draw_texture_rect_region(village_atlas, Rect2(float(fx) * TILE, 2.0 * TILE, TILE, TILE), _src(0, 1), tint)
 
 		# Parked Mini-Tractor on the north dirt road!
@@ -984,16 +1053,26 @@ class VillageWorld extends Control:
 
 		# Subtle crisp screen-space sign badges over key shops, stall, mayor, board & tractor
 		_draw_world_tag("Trattore (Esci)", TRACTOR_POS + Vector2(0.0, -18.0), sc, off)
-		_draw_world_tag("La Tua Bancarella", Vector2(4.0 * TILE, 7.6 * TILE), sc, off)
-		_draw_world_tag("Serra Semi", Vector2(20.0 * TILE, 5.2 * TILE), sc, off)
-		_draw_world_tag("Fucina", Vector2(4.0 * TILE, 12.2 * TILE), sc, off)
-		_draw_world_tag("Emporio", Vector2(20.0 * TILE, 12.2 * TILE), sc, off)
-		_draw_world_tag("Municipio", Vector2(4.0 * TILE, 0.55 * TILE), sc, off)
-		_draw_world_tag("Ordini", Vector2(15.0 * TILE, 7.7 * TILE), sc, off)
+		_draw_world_tag("La Tua Bancarella", Vector2(11.0 * TILE, 7.6 * TILE), sc, off)
+		_draw_world_tag("Serra Semi", Vector2(28.0 * TILE, 5.2 * TILE), sc, off)
+		_draw_world_tag("Fucina", Vector2(5.0 * TILE, 12.2 * TILE), sc, off)
+		_draw_world_tag("Emporio", Vector2(28.0 * TILE, 12.2 * TILE), sc, off)
+		_draw_world_tag("Municipio", Vector2(8.0 * TILE, 0.55 * TILE), sc, off)
+		_draw_world_tag("Ordini", Vector2(20.0 * TILE, 7.7 * TILE), sc, off)
 		var mayor_tag: String = "Sindaco (!)" if (GameState.village_level < 2 and GameState.coins >= ProgressionManager.VILLAGE_LV2_COST) else "Sindaco"
-		_draw_world_tag(mayor_tag, Vector2(5.2 * TILE, 5.2 * TILE), sc, off)
+		_draw_world_tag(mayor_tag, Vector2(8.0 * TILE, 5.2 * TILE), sc, off)
 		if GameState.village_level >= 2:
-			_draw_world_tag("Nuova Ala Borgo", Vector2(20.5 * TILE, 21.5 * TILE), sc, off)
+			_draw_world_tag("Nuova Ala Borgo", Vector2(27.5 * TILE, 21.5 * TILE), sc, off)
+
+		# Floating Hold-and-Drag Thumb Joystick overlay (screen-space)
+		if _drag_active and _drag_moved:
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+			var clamped_off: Vector2 = (_drag_current - _drag_origin).limit_length(34.0)
+			draw_circle(_drag_origin, 34.0, Color(0.14, 0.09, 0.05, 0.28))
+			draw_arc(_drag_origin, 34.0, 0.0, TAU, 24, Color(0.96, 0.86, 0.62, 0.65), 2.0)
+			draw_circle(_drag_origin + clamped_off, 14.0, Color(0.98, 0.88, 0.60, 0.78))
+			draw_arc(_drag_origin + clamped_off, 14.0, 0.0, TAU, 16, Color(0.32, 0.18, 0.08, 0.85), 2.0)
+			draw_set_transform(off, 0.0, Vector2(sc, sc))
 
 		# Floating live NPC sale popups over the player's stall!
 		var f_font: Font = ThemeDB.fallback_font
@@ -1138,8 +1217,8 @@ class VillageWorld extends Control:
 	func _draw_festoon_lights() -> void:
 		## Overhead horizontal catenary string lights across the central plaza (Eastward cozy market vibe!).
 		var spans: Array[Array] = [
-			[Vector2(8.5 * TILE, 7.55 * TILE), Vector2(15.5 * TILE, 7.55 * TILE)],
-			[Vector2(8.5 * TILE, 14.55 * TILE), Vector2(15.5 * TILE, 14.55 * TILE)],
+			[Vector2(13.5 * TILE, 7.55 * TILE), Vector2(20.5 * TILE, 7.55 * TILE)],
+			[Vector2(13.5 * TILE, 14.55 * TILE), Vector2(20.5 * TILE, 14.55 * TILE)],
 		]
 		var wire_col := Color(0.18, 0.14, 0.12, 0.72)
 		var glow_boost: float = 0.34 + night_intensity * 0.66
@@ -1192,7 +1271,7 @@ class VillageWorld extends Control:
 		if farmer_sheet == null:
 			return
 		var frame_col: int = 0
-		if not _path.is_empty():
+		if not _path.is_empty() or (_drag_active and _drag_moved and _drag_dir.length_squared() > 0.01):
 			frame_col = int(floor(_walk_phase)) % 4
 		var sx: float = -1.0 if farmer_facing_left else 1.0
 		var src := Rect2(float(frame_col) * FARMER_W, 0.0, FARMER_W, FARMER_H)
@@ -1462,12 +1541,13 @@ func _setup_25d_lighting(viewport_root: Node) -> void:
 	var radial_tex: Texture2D = _build_radial_light_texture()
 	var t_px: float = VillageWorld.TILE
 
-	# 6 Warm Street Lanterns (plaza festoon corners + lakeside park)
+	# Warm Street Lanterns (plaza festoon corners, east/west quarters & lakeside park)
 	_lantern_lights.clear()
 	for lp: Vector2i in [
-		Vector2i(8, 8), Vector2i(15, 8),
-		Vector2i(8, 15), Vector2i(15, 15),
-		Vector2i(7, 22), Vector2i(16, 22),
+		Vector2i(13, 8), Vector2i(20, 8),
+		Vector2i(13, 15), Vector2i(20, 15),
+		Vector2i(6, 12), Vector2i(27, 12),
+		Vector2i(12, 22), Vector2i(21, 22),
 	]:
 		var pl := PointLight2D.new()
 		pl.texture = radial_tex
