@@ -16,14 +16,15 @@ class HouseRoom extends Control:
 	signal bed_tapped
 	signal barometer_tapped
 	signal door_tapped
+	signal pantry_tapped
 
 	const TILE := 16.0
-	const ROOM_W := 10
+	const ROOM_W := 20
 	const ROOM_H := 11
 	const FRAME_PAD := 8.0 # thick cutaway wooden wall border in native pixels
 	const FARMER_W := 24.0
 	const FARMER_H := 28.0
-	const FARMER_SPEED := 72.0 # native px/sec
+	const FARMER_SPEED := 76.0 # native px/sec
 
 	enum Pose {
 		STANDING,
@@ -40,9 +41,10 @@ class HouseRoom extends Control:
 	var house_atlas: Texture2D = null
 	var farmer_sheet: Texture2D = null
 
-	# Native 16x16 pixel coordinates inside the 160x176 room
+	# Native 16x16 pixel coordinates inside the 320x176 multi-room house (Bedroom/Living + Kitchen/Pantry)
 	var farmer_pos: Vector2 = Vector2(80.0, 124.0)
 	var farmer_target: Vector2 = Vector2(80.0, 124.0)
+	var _camera_pos: Vector2 = Vector2(80.0, 96.0)
 	var _path_waypoints: Array[Vector2] = []
 	var farmer_facing_left: bool = false
 	var _pose: Pose = Pose.STANDING
@@ -58,15 +60,24 @@ class HouseRoom extends Control:
 	var _anim_time: float = 0.0
 	var _pending_action: String = ""
 
+	# Hold-and-Drag floating thumb joystick state
+	var _drag_active: bool = false
+	var _drag_moved: bool = false
+	var _drag_origin: Vector2 = Vector2.ZERO
+	var _drag_current: Vector2 = Vector2.ZERO
+	var _drag_dir: Vector2 = Vector2.ZERO
+
 	# Interactive hitboxes in native room pixels
 	const BAROMETER_RECT := Rect2(7.0 * TILE, 0.0, TILE, 2.0 * TILE)
 	const BED_RECT := Rect2(7.0 * TILE, 2.0 * TILE, 2.0 * TILE, 3.0 * TILE)
 	const CHAIR_L_RECT := Rect2(1.0 * TILE, 5.2 * TILE, TILE, 1.5 * TILE)
 	const CHAIR_R_RECT := Rect2(4.0 * TILE, 5.2 * TILE, TILE, 1.5 * TILE)
 	const DOOR_RECT := Rect2(4.0 * TILE, 9.6 * TILE, 2.0 * TILE, 1.8 * TILE)
+	const PANTRY_RECT := Rect2(11.0 * TILE, 1.5 * TILE, 8.0 * TILE, 2.2 * TILE)
 
-	# Solid furniture collision footprints in native room pixels
+	# Solid furniture & partition wall footprints in native room pixels
 	const SOLID_RECTS: Array[Rect2] = [
+		# Room 1: Living & Bedroom
 		Rect2(0.95 * TILE, 2.00 * TILE, 2.1 * TILE, 1.10 * TILE), # Fireplace & brick hearth
 		Rect2(2.05 * TILE, 5.55 * TILE, 1.9 * TILE, 1.25 * TILE), # Dining table
 		Rect2(6.05 * TILE, 2.05 * TILE, 0.9 * TILE, 1.05 * TILE), # Nightstand
@@ -74,6 +85,15 @@ class HouseRoom extends Control:
 		Rect2(0.05 * TILE, 7.20 * TILE, 0.9 * TILE, 1.75 * TILE), # Sideboard
 		Rect2(0.05 * TILE, 9.05 * TILE, 0.9 * TILE, 0.85 * TILE), # Barrel
 		Rect2(9.05 * TILE, 8.95 * TILE, 0.9 * TILE, 0.95 * TILE), # Tall houseplant
+		# Interior partition wall between Room 1 & Room 2 (open archway at y=5.2..7.8!)
+		Rect2(9.85 * TILE, 2.00 * TILE, 0.65 * TILE, 3.15 * TILE),
+		Rect2(9.85 * TILE, 7.85 * TILE, 0.65 * TILE, 3.15 * TILE),
+		# Room 2: Kitchen & Pantry (x=11..19)
+		Rect2(11.05 * TILE, 2.00 * TILE, 4.45 * TILE, 1.35 * TILE), # 3/4 Kitchen counter & stove
+		Rect2(16.05 * TILE, 2.00 * TILE, 2.90 * TILE, 1.35 * TILE), # Pantry sideboard & preserve shelves
+		Rect2(13.55 * TILE, 6.05 * TILE, 2.90 * TILE, 1.40 * TILE), # Kitchen prep island
+		Rect2(18.95 * TILE, 8.95 * TILE, 0.95 * TILE, 0.95 * TILE), # Kitchen corner plant
+		Rect2(11.05 * TILE, 9.05 * TILE, 0.95 * TILE, 0.85 * TILE), # Pantry barrel
 	]
 
 	func _init() -> void:
@@ -93,12 +113,22 @@ class HouseRoom extends Control:
 		return null
 
 	func _get_room_transform() -> Dictionary:
-		var total_w: float = float(ROOM_W) * TILE + FRAME_PAD * 2.0
-		var total_h: float = float(ROOM_H) * TILE + FRAME_PAD * 2.0 + 10.0
-		var sc: float = minf(size.x / total_w, size.y / total_h)
-		sc = maxf(1.0, floor(sc * 4.0) / 4.0)
-		var origin: Vector2 = (size - Vector2(total_w, total_h) * sc) * 0.5 + Vector2(FRAME_PAD, FRAME_PAD) * sc
-		return {"scale": sc, "origin": origin}
+		# Smooth Stardew-style scrolling camera across multi-room interior (~11.2 tiles wide view)
+		var view_w_tiles: float = 11.2
+		var sc: float = maxf(1.5, size.x / (view_w_tiles * TILE))
+		var world_w: float = (float(ROOM_W) * TILE + FRAME_PAD * 2.0) * sc
+		var world_h: float = (float(ROOM_H) * TILE + FRAME_PAD * 2.0 + 12.0) * sc
+		var desired_x: float = size.x * 0.5 - _camera_pos.x * sc
+		var desired_y: float = size.y * 0.5 - _camera_pos.y * sc
+		if world_w <= size.x:
+			desired_x = (size.x - float(ROOM_W) * TILE * sc) * 0.5
+		else:
+			desired_x = clampf(desired_x, size.x - (float(ROOM_W) * TILE + FRAME_PAD) * sc, FRAME_PAD * sc)
+		if world_h <= size.y:
+			desired_y = (size.y - (float(ROOM_H) * TILE + 12.0) * sc) * 0.5
+		else:
+			desired_y = clampf(desired_y, size.y - (float(ROOM_H) * TILE + FRAME_PAD + 12.0) * sc, FRAME_PAD * sc)
+		return {"scale": sc, "origin": Vector2(desired_x, desired_y)}
 
 	func _screen_to_room(pos: Vector2) -> Vector2:
 		var tf: Dictionary = _get_room_transform()
@@ -122,6 +152,8 @@ class HouseRoom extends Control:
 				dest = Vector2(1.45 * TILE, 7.15 * TILE)
 			"chair_right":
 				dest = Vector2(4.55 * TILE, 7.15 * TILE)
+			"pantry":
+				dest = Vector2(15.0 * TILE, 4.15 * TILE)
 			_:
 				_pending_action = ""
 				return
@@ -282,24 +314,71 @@ class HouseRoom extends Control:
 		elif act == "door":
 			_pose = Pose.STANDING
 			door_tapped.emit()
+		elif act == "pantry":
+			_pose = Pose.STANDING
+			pantry_tapped.emit()
 		else:
 			_pose = Pose.STANDING
 
 	func _gui_input(event: InputEvent) -> void:
 		if _pose == Pose.HOPPING_TO_BED or _pose == Pose.IN_BED:
 			return
-		var tap_pos: Vector2 = Vector2(-1, -1)
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
-			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-				tap_pos = mb.position
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					_drag_active = true
+					_drag_moved = false
+					_drag_origin = mb.position
+					_drag_current = mb.position
+					_drag_dir = Vector2.ZERO
+				else:
+					var was_drag: bool = _drag_moved
+					var rel_pos: Vector2 = mb.position
+					_drag_active = false
+					_drag_moved = false
+					_drag_dir = Vector2.ZERO
+					if not was_drag:
+						_handle_tap(rel_pos)
+					elif _pose == Pose.WALKING:
+						_pose = Pose.STANDING
+		elif event is InputEventMouseMotion and _drag_active:
+			_update_drag(event.position)
 		elif event is InputEventScreenTouch:
 			var st := event as InputEventScreenTouch
 			if st.pressed:
-				tap_pos = st.position
-		if tap_pos.x < 0.0:
-			return
+				_drag_active = true
+				_drag_moved = false
+				_drag_origin = st.position
+				_drag_current = st.position
+				_drag_dir = Vector2.ZERO
+			else:
+				var was_drag_t: bool = _drag_moved
+				var rel_pos_t: Vector2 = st.position
+				_drag_active = false
+				_drag_moved = false
+				_drag_dir = Vector2.ZERO
+				if not was_drag_t:
+					_handle_tap(rel_pos_t)
+				elif _pose == Pose.WALKING:
+					_pose = Pose.STANDING
+		elif event is InputEventScreenDrag and _drag_active:
+			_update_drag(event.position)
 
+	func _update_drag(pos: Vector2) -> void:
+		_drag_current = pos
+		var dv: Vector2 = pos - _drag_origin
+		if dv.length() >= 12.0:
+			_drag_moved = true
+			_drag_dir = dv.normalized()
+			_path_waypoints.clear()
+			_pending_action = ""
+			if _pose == Pose.SITTING or _pose == Pose.STANDING:
+				_pose = Pose.WALKING
+		elif _drag_moved:
+			_drag_dir = Vector2.ZERO
+
+	func _handle_tap(tap_pos: Vector2) -> void:
 		var rp: Vector2 = _screen_to_room(tap_pos)
 		if BED_RECT.has_point(rp):
 			walk_to_and_trigger("bed")
@@ -311,58 +390,75 @@ class HouseRoom extends Control:
 			walk_to_and_trigger("chair_left")
 		elif CHAIR_R_RECT.has_point(rp):
 			walk_to_and_trigger("chair_right")
+		elif PANTRY_RECT.has_point(rp):
+			walk_to_and_trigger("pantry")
 		else:
 			_pending_action = ""
 			_start_walk_to(rp)
 
 	func _process(delta: float) -> void:
 		_anim_time += delta
-		match _pose:
-			Pose.WALKING:
-				if _path_waypoints.is_empty():
-					_finish_pending_action()
-				else:
-					farmer_target = _path_waypoints[0]
-					var diff: Vector2 = farmer_target - farmer_pos
-					if diff.length() > 1.2:
-						if absf(diff.x) > 0.5:
-							farmer_facing_left = diff.x < 0.0
-						var step_vec: Vector2 = diff.normalized() * minf(diff.length(), FARMER_SPEED * delta)
-						farmer_pos += step_vec
-						_walk_phase += delta * 11.0
+		var spd: float = FARMER_SPEED * (GameState.progression.get_walk_speed_multiplier() if GameState.progression != null else 1.0)
+		if _drag_active and _drag_moved and _drag_dir.length_squared() > 0.01 and _pose != Pose.HOPPING_TO_BED and _pose != Pose.IN_BED:
+			_pose = Pose.WALKING
+			var step_v: Vector2 = _drag_dir * spd * delta
+			if absf(step_v.x) > 0.05:
+				farmer_facing_left = step_v.x < 0.0
+			var try_x := Vector2(farmer_pos.x + step_v.x, farmer_pos.y)
+			if not _is_blocked(try_x):
+				farmer_pos.x = try_x.x
+			var try_y := Vector2(farmer_pos.x, farmer_pos.y + step_v.y)
+			if not _is_blocked(try_y):
+				farmer_pos.y = try_y.y
+			_walk_phase += delta * 11.0
+		else:
+			match _pose:
+				Pose.WALKING:
+					if _path_waypoints.is_empty():
+						_finish_pending_action()
 					else:
-						farmer_pos = farmer_target
-						_path_waypoints.remove_at(0)
-						if _path_waypoints.is_empty():
-							_finish_pending_action()
+						farmer_target = _path_waypoints[0]
+						var diff: Vector2 = farmer_target - farmer_pos
+						if diff.length() > 1.2:
+							if absf(diff.x) > 0.5:
+								farmer_facing_left = diff.x < 0.0
+							var step_vec: Vector2 = diff.normalized() * minf(diff.length(), spd * delta)
+							farmer_pos += step_vec
+							_walk_phase += delta * 11.0
 						else:
-							var next_diff: Vector2 = _path_waypoints[0] - farmer_pos
-							if absf(next_diff.x) > 0.5:
-								farmer_facing_left = next_diff.x < 0.0
-			Pose.HOPPING_TO_CHAIR:
-				_hop_elapsed += delta
-				var t: float = clampf(_hop_elapsed / _hop_duration, 0.0, 1.0)
-				farmer_pos = _hop_start.lerp(_hop_end, t)
-				if t >= 1.0:
-					farmer_pos = _hop_end
-					farmer_facing_left = _seat_facing_left
-					_pose = Pose.SITTING
-			Pose.HOPPING_TO_BED:
-				_hop_elapsed += delta
-				var t: float = clampf(_hop_elapsed / _hop_duration, 0.0, 1.0)
-				farmer_pos = _hop_start.lerp(_hop_end, t)
-				if t >= 1.0:
-					farmer_pos = _hop_end
-					_pose = Pose.IN_BED
-					_bed_tuck_elapsed = 0.0
-					_bed_signal_sent = false
-			Pose.IN_BED:
-				_bed_tuck_elapsed += delta
-				if not _bed_signal_sent and _bed_tuck_elapsed >= 0.90:
-					_bed_signal_sent = true
-					bed_tapped.emit()
-			_:
-				pass
+							farmer_pos = farmer_target
+							_path_waypoints.remove_at(0)
+							if _path_waypoints.is_empty():
+								_finish_pending_action()
+							else:
+								var next_diff: Vector2 = _path_waypoints[0] - farmer_pos
+								if absf(next_diff.x) > 0.5:
+									farmer_facing_left = next_diff.x < 0.0
+				Pose.HOPPING_TO_CHAIR:
+					_hop_elapsed += delta
+					var t: float = clampf(_hop_elapsed / _hop_duration, 0.0, 1.0)
+					farmer_pos = _hop_start.lerp(_hop_end, t)
+					if t >= 1.0:
+						farmer_pos = _hop_end
+						farmer_facing_left = _seat_facing_left
+						_pose = Pose.SITTING
+				Pose.HOPPING_TO_BED:
+					_hop_elapsed += delta
+					var t: float = clampf(_hop_elapsed / _hop_duration, 0.0, 1.0)
+					farmer_pos = _hop_start.lerp(_hop_end, t)
+					if t >= 1.0:
+						farmer_pos = _hop_end
+						_pose = Pose.IN_BED
+						_bed_tuck_elapsed = 0.0
+						_bed_signal_sent = false
+				Pose.IN_BED:
+					_bed_tuck_elapsed += delta
+					if not _bed_signal_sent and _bed_tuck_elapsed >= 0.90:
+						_bed_signal_sent = true
+						bed_tapped.emit()
+				_:
+					pass
+		_camera_pos = _camera_pos.lerp(farmer_pos, clampf(delta * 7.5, 0.0, 1.0))
 		queue_redraw()
 
 	func _src(col: int, row: int, w_tiles: int = 1, h_tiles: int = 1) -> Rect2:
@@ -453,12 +549,42 @@ class HouseRoom extends Control:
 		draw_texture_rect_region(house_atlas, Rect2(7.0 * TILE, 0.0, TILE, 2.0 * TILE), _src(2, 2, 1, 2), room_tint)
 		draw_texture_rect_region(house_atlas, Rect2(8.0 * TILE, 0.0, TILE, TILE), _src(8, 2), room_tint)
 
-		# Warm sunlight beams on floorboards below window (fade out at night)
+		# Warm sunlight beams on floorboards below windows (fade out at night)
 		var sun_alpha: float = clampf(1.0 - night_intensity * 0.9, 0.0, 1.0)
 		if sun_alpha > 0.05:
 			var beam_col := Color(1.0, 1.0, 1.0, sun_alpha)
 			draw_texture_rect_region(house_atlas, Rect2(4.0 * TILE, 2.0 * TILE, TILE, TILE), _src(8, 0), beam_col)
 			draw_texture_rect_region(house_atlas, Rect2(5.0 * TILE, 2.0 * TILE, TILE, TILE), _src(8, 0), beam_col)
+			draw_texture_rect_region(house_atlas, Rect2(14.0 * TILE, 2.0 * TILE, TILE, TILE), _src(8, 0), beam_col)
+			draw_texture_rect_region(house_atlas, Rect2(15.0 * TILE, 2.0 * TILE, TILE, TILE), _src(8, 0), beam_col)
+
+		# === ROOM 2 (Cucina & Dispensa, x=11..19): Warm checkerboard kitchen rug + wall fixtures ===
+		for ky: int in range(4, 9):
+			for kx: int in range(12, 18):
+				var ck: bool = ((kx + ky) % 2 == 0)
+				draw_rect(Rect2(float(kx) * TILE, float(ky) * TILE, TILE, TILE), (Color(0.86, 0.78, 0.64, 0.42) if ck else Color(0.68, 0.46, 0.30, 0.32)) * room_tint)
+		draw_rect(Rect2(12.0 * TILE, 4.0 * TILE, 6.0 * TILE, 5.0 * TILE), Color(0.38, 0.22, 0.12, 0.65) * room_tint, false, 1.5)
+		# Kitchen wall window, ivy shelf & painting
+		draw_texture_rect_region(house_atlas, Rect2(12.0 * TILE, 0.0, TILE, TILE), _src(8, 1), room_tint)
+		draw_texture_rect_region(house_atlas, Rect2(14.0 * TILE, 0.0, 2.0 * TILE, 2.0 * TILE), _src(0, 2, 2, 2), room_tint)
+		draw_texture_rect_region(house_atlas, Rect2(17.0 * TILE, 0.0, TILE, TILE), _src(8, 2), room_tint)
+
+		# Interior Wooden Partition Wall (x=9.85..10.5) with wide open archway at y=5.15..7.85!
+		var wall_out := Color(0.18, 0.11, 0.08)
+		var wall_cap := Color(0.70, 0.44, 0.22) * room_tint
+		var wall_mid := Color(0.52, 0.31, 0.16) * room_tint
+		# Upper wall segment (y=0..5.15)
+		draw_rect(Rect2(9.8 * TILE, 0.0, 0.75 * TILE, 5.15 * TILE), wall_out)
+		draw_rect(Rect2(9.8 * TILE + 1.0, 0.0, 0.75 * TILE - 2.0, 5.15 * TILE - 1.0), wall_cap)
+		draw_rect(Rect2(9.8 * TILE + 2.0, 4.65 * TILE, 0.75 * TILE - 4.0, 0.5 * TILE), wall_mid)
+		# Lower wall segment (y=7.85..11.0)
+		draw_rect(Rect2(9.8 * TILE, 7.85 * TILE, 0.75 * TILE, 3.15 * TILE), wall_out)
+		draw_rect(Rect2(9.8 * TILE + 1.0, 7.85 * TILE + 1.0, 0.75 * TILE - 2.0, 3.15 * TILE - 1.0), wall_cap)
+		# Archway wooden threshold strip on the floor
+		draw_rect(Rect2(9.8 * TILE, 5.15 * TILE, 0.75 * TILE, 2.70 * TILE), Color(0.46, 0.28, 0.14, 0.55) * room_tint)
+
+		# 3/4 Top-Down Kitchen Counter + Stove (x=11..15.5, y=1.8..3.35) & Pantry Cupboard (x=16..19)
+		_draw_kitchen_counter_34(room_tint)
 
 		# === PASS 2: Bed BASE (always drawn UNDER the farmer when tucked in!) ===
 		draw_texture_rect_region(house_atlas, Rect2(7.0 * TILE, 2.0 * TILE, 2.0 * TILE, 3.0 * TILE), _src(0, 4, 2, 3), room_tint)
@@ -472,6 +598,10 @@ class HouseRoom extends Control:
 			{"sort_y": 8.90 * TILE, "kind": "tex", "dst": Rect2(0.0, 7.0 * TILE, TILE, 2.0 * TILE), "src": _src(10, 4, 1, 2)},
 			{"sort_y": 9.85 * TILE, "kind": "tex", "dst": Rect2(0.0, 8.9 * TILE, TILE, TILE), "src": _src(11, 4, 1, 1)},
 			{"sort_y": 9.85 * TILE, "kind": "tex", "dst": Rect2(9.0 * TILE, 8.0 * TILE, TILE, 2.0 * TILE), "src": _src(9, 4, 1, 2)},
+			# Room 2 (Kitchen & Pantry) Y-sorted furniture
+			{"sort_y": 7.45 * TILE, "kind": "island"},
+			{"sort_y": 9.85 * TILE, "kind": "tex", "dst": Rect2(11.0 * TILE, 8.9 * TILE, TILE, TILE), "src": _src(11, 4, 1, 1)},
+			{"sort_y": 9.85 * TILE, "kind": "tex", "dst": Rect2(18.9 * TILE, 8.0 * TILE, TILE, 2.0 * TILE), "src": _src(9, 4, 1, 2)},
 			# Bed Quilt Cover sorts right IN FRONT of the farmer when tucked in bed!
 			{"sort_y": 4.90 * TILE if _pose == Pose.IN_BED else 3.80 * TILE, "kind": "tex", "dst": Rect2(7.0 * TILE, 2.0 * TILE, 2.0 * TILE, 3.0 * TILE), "src": _src(2, 4, 2, 3)},
 			{"sort_y": 4.20 * TILE if _pose == Pose.IN_BED else farmer_pos.y, "kind": "farmer"},
@@ -481,8 +611,11 @@ class HouseRoom extends Control:
 		)
 
 		for item: Dictionary in draw_list:
-			if str(item["kind"]) == "farmer":
+			var kind_s: String = str(item["kind"])
+			if kind_s == "farmer":
 				_draw_farmer(room_tint)
+			elif kind_s == "island":
+				_draw_kitchen_island_34(room_tint)
 			else:
 				draw_texture_rect_region(house_atlas, item["dst"] as Rect2, item["src"] as Rect2, room_tint)
 
@@ -501,6 +634,84 @@ class HouseRoom extends Control:
 					draw_string(font, zp, "z" if zi == 0 else "Z", HORIZONTAL_ALIGNMENT_CENTER, -1, 7 + zi, Color(0.94, 0.97, 1.0, za))
 
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+		# Floating Hold-and-Drag Thumb Joystick overlay (screen-space)
+		if _drag_active and _drag_moved:
+			var clamped_off: Vector2 = (_drag_current - _drag_origin).limit_length(34.0)
+			draw_circle(_drag_origin, 34.0, Color(0.14, 0.09, 0.05, 0.28))
+			draw_arc(_drag_origin, 34.0, 0.0, TAU, 24, Color(0.96, 0.86, 0.62, 0.65), 2.0)
+			draw_circle(_drag_origin + clamped_off, 14.0, Color(0.98, 0.88, 0.60, 0.78))
+			draw_arc(_drag_origin + clamped_off, 14.0, 0.0, TAU, 16, Color(0.32, 0.18, 0.08, 0.85), 2.0)
+
+	func _draw_kitchen_counter_34(room_tint: Color) -> void:
+		## 3/4 Top-Down Kitchen Counter, Stove & Pantry Cupboard (shows top butcher-block + front drawers!)
+		var out := Color(0.18, 0.11, 0.08)
+		var top_hi := Color(0.90, 0.74, 0.48) * room_tint
+		var top_mid := Color(0.80, 0.62, 0.36) * room_tint
+		var cab_mid := Color(0.56, 0.34, 0.18) * room_tint
+		var cab_dark := Color(0.40, 0.23, 0.12) * room_tint
+		var iron := Color(0.24, 0.26, 0.30) * room_tint
+		var gold := Color(0.94, 0.78, 0.28) * room_tint
+
+		# Counter + Stove (x=11..15.5, y=1.8..3.35)
+		var c_r := Rect2(11.05 * TILE, 1.80 * TILE, 4.45 * TILE, 1.55 * TILE)
+		draw_rect(Rect2(c_r.position.x, c_r.end.y, c_r.size.x, 3.0), Color(0.06, 0.03, 0.02, 0.34))
+		draw_rect(c_r, out)
+		# Top 3/4 counter plane (8px deep)
+		draw_rect(Rect2(c_r.position.x + 1, c_r.position.y + 1, c_r.size.x - 2, 9.0), top_mid)
+		draw_rect(Rect2(c_r.position.x + 1, c_r.position.y + 1, c_r.size.x - 2, 2.0), top_hi)
+		# Iron stovetop & simmering copper pot on left side
+		draw_rect(Rect2(c_r.position.x + 4, c_r.position.y + 2, 22.0, 7.0), iron)
+		draw_circle(Vector2(c_r.position.x + 10.0, c_r.position.y + 5.5), 3.0, Color(0.12, 0.12, 0.14))
+		draw_circle(Vector2(c_r.position.x + 20.0, c_r.position.y + 5.5), 3.5, Color(0.76, 0.44, 0.22) * room_tint)
+		draw_circle(Vector2(c_r.position.x + 20.0, c_r.position.y + 5.0), 2.2, Color(0.92, 0.62, 0.30) * room_tint)
+		# Stone sink basin on right side
+		draw_rect(Rect2(c_r.end.x - 22.0, c_r.position.y + 2.5, 16.0, 6.0), Color(0.36, 0.56, 0.70) * room_tint)
+		# Front cabinet face (14px tall)
+		draw_rect(Rect2(c_r.position.x + 1, c_r.position.y + 10.0, c_r.size.x - 2, c_r.size.y - 11.0), cab_mid)
+		draw_rect(Rect2(c_r.position.x + 1, c_r.position.y + 10.0, c_r.size.x - 2, 2.0), cab_dark)
+		# Oven window + cabinet drawer handles
+		draw_rect(Rect2(c_r.position.x + 6, c_r.position.y + 13.0, 18.0, 8.0), iron)
+		draw_rect(Rect2(c_r.position.x + 8, c_r.position.y + 15.0, 14.0, 4.0), Color(0.96, 0.56, 0.18, 0.80))
+		for dx_h: float in [34.0, 52.0]:
+			draw_rect(Rect2(c_r.position.x + dx_h, c_r.position.y + 13.0, 14.0, 9.0), cab_dark, false, 1.0)
+			draw_rect(Rect2(c_r.position.x + dx_h + 5.0, c_r.position.y + 15.0, 4.0, 1.5), gold)
+
+		# Pantry Cupboard with colorful preserve jars (x=16..19, y=1.7..3.35)
+		var p_r := Rect2(16.05 * TILE, 1.70 * TILE, 2.90 * TILE, 1.65 * TILE)
+		draw_rect(Rect2(p_r.position.x, p_r.end.y, p_r.size.x, 3.0), Color(0.06, 0.03, 0.02, 0.34))
+		draw_rect(p_r, out)
+		draw_rect(Rect2(p_r.position.x + 1, p_r.position.y + 1, p_r.size.x - 2, 9.0), top_mid)
+		draw_rect(Rect2(p_r.position.x + 1, p_r.position.y + 1, p_r.size.x - 2, 2.0), top_hi)
+		# Colorful jam/pickle jars sitting on top of the pantry counter!
+		for j_idx: int in range(4):
+			var jx: float = p_r.position.x + 6.0 + float(j_idx) * 9.5
+			var jcol: Color = [Color(0.86, 0.24, 0.22), Color(0.36, 0.74, 0.28), Color(0.96, 0.78, 0.20), Color(0.68, 0.30, 0.72)][j_idx]
+			draw_rect(Rect2(jx, p_r.position.y + 2.0, 5.0, 6.0), out)
+			draw_rect(Rect2(jx + 1.0, p_r.position.y + 3.0, 3.0, 4.0), jcol * room_tint)
+			draw_rect(Rect2(jx + 1.0, p_r.position.y + 2.0, 3.0, 1.0), Color(0.95, 0.92, 0.82))
+		draw_rect(Rect2(p_r.position.x + 1, p_r.position.y + 10.0, p_r.size.x - 2, p_r.size.y - 11.0), cab_mid)
+		draw_rect(Rect2(p_r.position.x + 1, p_r.position.y + 10.0, p_r.size.x - 2, 2.0), cab_dark)
+		draw_rect(Rect2(p_r.position.x + 6.0, p_r.position.y + 14.0, 14.0, 8.0), cab_dark, false, 1.0)
+		draw_rect(Rect2(p_r.position.x + 24.0, p_r.position.y + 14.0, 14.0, 8.0), cab_dark, false, 1.0)
+		draw_rect(Rect2(p_r.position.x + 11.0, p_r.position.y + 17.0, 4.0, 1.5), gold)
+		draw_rect(Rect2(p_r.position.x + 29.0, p_r.position.y + 17.0, 4.0, 1.5), gold)
+
+	func _draw_kitchen_island_34(room_tint: Color) -> void:
+		## 3/4 Top-Down Kitchen Prep Island Table (x=13.5..16.5, y=5.9..7.4)
+		var out := Color(0.18, 0.11, 0.08)
+		var ir := Rect2(13.55 * TILE, 5.90 * TILE, 2.90 * TILE, 1.50 * TILE)
+		draw_rect(Rect2(ir.position.x + 1.0, ir.end.y, ir.size.x - 2.0, 3.0), Color(0.06, 0.03, 0.02, 0.34))
+		draw_rect(ir, out)
+		# Top 3/4 butcher-block surface
+		draw_rect(Rect2(ir.position.x + 1, ir.position.y + 1, ir.size.x - 2, 11.0), Color(0.86, 0.68, 0.42) * room_tint)
+		draw_rect(Rect2(ir.position.x + 1, ir.position.y + 1, ir.size.x - 2, 2.0), Color(0.95, 0.80, 0.54) * room_tint)
+		# Cutting board & fresh tomato on island
+		draw_rect(Rect2(ir.position.x + 8, ir.position.y + 3, 12.0, 7.0), Color(0.70, 0.48, 0.26) * room_tint)
+		draw_circle(Vector2(ir.position.x + 32.0, ir.position.y + 6.0), 2.5, Color(0.88, 0.24, 0.20) * room_tint)
+		# Front apron & wooden legs
+		draw_rect(Rect2(ir.position.x + 1, ir.position.y + 12.0, ir.size.x - 2, ir.size.y - 13.0), Color(0.54, 0.32, 0.16) * room_tint)
+		draw_rect(Rect2(ir.position.x + 1, ir.position.y + 12.0, ir.size.x - 2, 2.0), Color(0.38, 0.21, 0.10) * room_tint)
 
 	func _draw_farmer(room_tint: Color) -> void:
 		if farmer_sheet == null:
@@ -625,6 +836,11 @@ func _build_layout() -> void:
 	_room.bed_tapped.connect(_on_sleep_in_bed)
 	_room.barometer_tapped.connect(_on_open_barometer)
 	_room.door_tapped.connect(func() -> void: SceneManager.go_to("map"))
+	_room.pantry_tapped.connect(func() -> void:
+		_barometer_card.visible = false
+		_backpack_panel.open_panel(GameState.inventory, GameState.crops_db)
+		_show_toast("Cucina & Dispensa: qui puoi mangiare o riordinare i raccolti nello Zaino!")
+	)
 	sv.add_child(_room)
 
 	_setup_house_25d_lighting(sv)
