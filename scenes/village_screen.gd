@@ -16,6 +16,7 @@ const VILLAGE_NORMAL_PATH := "res://assets/tiles/village_atlas_n.png"
 class VillageWorld extends Control:
 	signal npc_interacted(npc_data: Dictionary)
 	signal stall_interacted(stall_data: Dictionary)
+	signal board_interacted
 	signal live_stall_sale(sale_info: Dictionary)
 	signal tractor_tapped
 
@@ -171,10 +172,14 @@ class VillageWorld extends Control:
 			if gx != 5 and (gx < 10 or gx > 13) and gx != 18:
 				_blocked[Vector2i(gx, 6)] = true
 
-		# === SOUTH TERRACE RETAINING WALL (y = 21) with central stone stairway (x=10..13) ===
+		# === SOUTH TERRACE RETAINING WALL (y = 21) with central stone stairway (x=10..13) + Lv.2 East stairway (x=18) ===
+		var v_lv: int = GameState.village_level
 		for gx: int in range(1, MAP_W - 1):
-			if gx < 10 or gx > 13:
-				_blocked[Vector2i(gx, 21)] = true
+			if gx >= 10 and gx <= 13:
+				continue
+			if v_lv >= 2 and (gx == 18 or gx == 19):
+				continue
+			_blocked[Vector2i(gx, 21)] = true
 
 		# === UPPER TERRACE COTTAGES (80x96 3/4 top-down Stardew Cabin & Half-Timbered Farmhouse) ===
 		_props.append({"gx": 1.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(0, 208, 80, 96), "sort_y": 5.95 * TILE})
@@ -369,7 +374,51 @@ class VillageWorld extends Control:
 				"dialogue": "Dalla terrazza alta si vede tutto il borgo fino al laghetto! Bel lavoro con la tua bancarella.",
 				"stand_offset": Vector2(0.0, 16.0),
 			},
+			{
+				"id": "npc_mayor",
+				"name": "Sindaco Lorenzo",
+				"role": "mayor",
+				"sprite_idx": 0,
+				"pos": Vector2(12.5 * TILE, 9.8 * TILE),
+				"home": Vector2(12.5 * TILE, 9.8 * TILE),
+				"roam": false,
+				"facing_left": false,
+				"dialogue": "Benvenuto in piazza! Parla con me quando vuoi investire per ampliare e far fiorire il nostro Borgo.",
+				"stand_offset": Vector2(0.0, 16.0),
+			},
 		]
+
+		# === VILLAGE LV.2 PHYSICAL EXPANSION (Borgo Fiorito) ===
+		if v_lv >= 2:
+			# New South-East Wing: Bottega dell'Agronomo cottage + lakeside bench + extra potted bushes!
+			_props.append({"gx": 18.0, "gy": 21.8, "w": 5.0, "h": 5.0, "src": Rect2(0, 208, 80, 96), "sort_y": 26.5 * TILE})
+			_mark_blocked_rect(18, 24, 4, 3)
+			for bp2: Vector2i in [Vector2i(10, 11), Vector2i(13, 11), Vector2i(17, 22), Vector2i(20, 22)]:
+				_props.append({"gx": bp2.x, "gy": bp2.y, "w": 1, "h": 1, "src": Rect2(16, 16, 16, 16), "sort_y": (float(bp2.y) + 0.85) * TILE})
+				_blocked[bp2] = true
+			_props.append({"gx": 15, "gy": 22, "w": 2, "h": 1, "src": Rect2(192, 16, 32, 16), "sort_y": 22.85 * TILE})
+			_mark_blocked_rect(15, 22, 2, 1)
+			# New resident attracted by the expanded Borgo Lv.2!
+			_npcs.append({
+				"id": "npc_rosa",
+				"name": "Nonna Rosa (Nuova Abitante)",
+				"role": "villager",
+				"sprite_idx": 3,
+				"pos": Vector2(18.5 * TILE, 22.6 * TILE),
+				"home": Vector2(18.5 * TILE, 22.6 * TILE),
+				"roam": true,
+				"waypoints": [Vector2(18.5 * TILE, 22.6 * TILE), Vector2(16.0 * TILE, 19.5 * TILE), Vector2(12.0 * TILE, 22.5 * TILE)],
+				"wp_idx": 0,
+				"wait_t": 1.6,
+				"facing_left": true,
+				"dialogue": "Che meraviglia il Borgo Fiorito! Con la nuova passeggiata sul lago e i festoni vengono clienti da tutta la valle!",
+				"stand_offset": Vector2(0.0, 16.0),
+			})
+
+
+	func rebuild_for_village_level() -> void:
+		_setup_village_layout()
+		queue_redraw()
 
 	func _get_scale() -> float:
 		# Slightly wider Eastward-style camera framing (~14.5 tiles wide) for full architectural depth!
@@ -422,6 +471,12 @@ class VillageWorld extends Control:
 				var stand_pos: Vector2 = np + (npc["stand_offset"] as Vector2)
 				_walk_to_world(stand_pos)
 				return
+
+		# 2.5 Check Community Bulletin Board (x=14..15, y=8..9)
+		if Rect2(14.0 * TILE, 8.0 * TILE, 2.0 * TILE, 2.0 * TILE).has_point(wp):
+			_pending_interaction = {"kind": "board"}
+			_walk_to_world(Vector2(14.8 * TILE, 10.4 * TILE))
+			return
 
 		# 3. Check Market Stalls & Shops (uses visual draw bounds so tapping tall roofs works!)
 		for st: Dictionary in _stalls:
@@ -514,6 +569,8 @@ class VillageWorld extends Control:
 		var kind: String = str(inter.get("kind", ""))
 		if kind == "tractor":
 			tractor_tapped.emit()
+		elif kind == "board":
+			board_interacted.emit()
 		elif kind == "npc":
 			var npc: Dictionary = inter["data"] as Dictionary
 			var np: Vector2 = npc["pos"] as Vector2
@@ -659,9 +716,9 @@ class VillageWorld extends Control:
 					else:
 						draw_texture_rect_region(village_atlas, dst, _src(12, 0), tint)
 					continue
-				# South Terrace Retaining Wall & Central Stone Stairway (y = 21)
+				# South Terrace Retaining Wall & Central Stone Stairway (y = 21) + Lv.2 East Stairway (x=18..19)
 				if gy == 21 and gx >= 1 and gx <= MAP_W - 2:
-					if gx >= 10 and gx <= 13:
+					if (gx >= 10 and gx <= 13) or (GameState.village_level >= 2 and (gx == 18 or gx == 19)):
 						draw_texture_rect_region(village_atlas, dst, _src(13, 0), tint)
 					else:
 						draw_texture_rect_region(village_atlas, dst, _src(12, 0), tint)
@@ -759,9 +816,14 @@ class VillageWorld extends Control:
 		draw_texture_rect_region(village_atlas, Rect2(11.0 * TILE, 22.85 * TILE, TILE, TILE + 2.0), _src(10, 0), tint)
 		draw_texture_rect_region(village_atlas, Rect2(12.0 * TILE, 22.85 * TILE, TILE, TILE + 2.0), _src(10, 0), tint)
 
-		# Raised stone flowerbeds flanking the upper cottages
+		# Raised stone flowerbeds flanking the upper cottages (+ Lv.2 plaza flowerbeds!)
 		for fx: int in [8, 9, 14, 15]:
 			draw_texture_rect_region(village_atlas, Rect2(float(fx) * TILE, 5.0 * TILE, TILE, TILE), _src(11, 0), tint)
+		if GameState.village_level >= 2:
+			for fx2: int in [7, 8, 9, 14, 15, 16]:
+				draw_texture_rect_region(village_atlas, Rect2(float(fx2) * TILE, 20.0 * TILE, TILE, TILE), _src(11, 0), tint)
+			for cx2: int in [17, 18, 19]:
+				draw_texture_rect_region(village_atlas, Rect2(float(cx2) * TILE, 22.0 * TILE, TILE, TILE), _src(5, 0), tint)
 
 		# Wooden fences framing the north road
 		for fx: int in range(1, MAP_W - 1):
@@ -903,12 +965,17 @@ class VillageWorld extends Control:
 		# Eastward Signature Overhead Festoon String Lights across the central plaza!
 		_draw_festoon_lights()
 
-		# Subtle crisp screen-space sign badges over key shops, stall & tractor
+		# Subtle crisp screen-space sign badges over key shops, stall, mayor, board & tractor
 		_draw_world_tag("Trattore (Esci)", TRACTOR_POS + Vector2(0.0, -18.0), sc, off)
 		_draw_world_tag("La Tua Bancarella", Vector2(4.0 * TILE, 7.6 * TILE), sc, off)
 		_draw_world_tag("Serra Semi", Vector2(20.0 * TILE, 5.2 * TILE), sc, off)
 		_draw_world_tag("Fucina", Vector2(4.0 * TILE, 12.2 * TILE), sc, off)
 		_draw_world_tag("Emporio", Vector2(20.0 * TILE, 12.2 * TILE), sc, off)
+		_draw_world_tag("Ordini", Vector2(15.0 * TILE, 7.7 * TILE), sc, off)
+		var mayor_tag: String = "Sindaco (!)" if (GameState.village_level < 2 and GameState.coins >= ProgressionManager.VILLAGE_LV2_COST) else "Sindaco"
+		_draw_world_tag(mayor_tag, Vector2(12.5 * TILE, 7.9 * TILE), sc, off)
+		if GameState.village_level >= 2:
+			_draw_world_tag("Nuova Ala Borgo", Vector2(20.5 * TILE, 21.5 * TILE), sc, off)
 
 		# Floating live NPC sale popups over the player's stall!
 		var f_font: Font = ThemeDB.fallback_font
@@ -1069,6 +1136,22 @@ class VillageWorld extends Control:
 				var pt: Vector2 = p0.lerp(p1, t) + Vector2(0.0, sag)
 				draw_line(prev, pt, wire_col, 0.85)
 				if i < steps:
+					if GameState.village_level >= 2:
+						var flag_cols: Array[Color] = [
+							Color(0.88, 0.28, 0.24),
+							Color(0.96, 0.78, 0.22),
+							Color(0.28, 0.68, 0.36),
+							Color(0.32, 0.62, 0.90),
+						]
+						var fc: Color = flag_cols[i % flag_cols.size()]
+						draw_colored_polygon(
+							PackedVector2Array([
+								pt + Vector2(-2.6, 0.5),
+								pt + Vector2(2.6, 0.5),
+								pt + Vector2(0.0, 5.5),
+							]),
+							fc
+						)
 					var bulb_col := Color(1.0, 0.90, 0.50, glow_boost)
 					if i % 2 == 0:
 						bulb_col = Color(1.0, 0.70, 0.36, glow_boost)
@@ -1182,6 +1265,10 @@ func _build_layout() -> void:
 	_world.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_world.npc_interacted.connect(_on_npc_interacted)
 	_world.stall_interacted.connect(_on_stall_interacted)
+	_world.board_interacted.connect(func() -> void:
+		_dialog_panel.visible = false
+		_journal_modal.open_tab("orders")
+	)
 	_world.live_stall_sale.connect(func(sale: Dictionary) -> void:
 		_refresh_state()
 		_show_toast("Un cliente ha comprato %dx %s (+%d €)!" % [int(sale["qty"]), str(sale["name"]), int(sale["earned"])])
@@ -1557,9 +1644,31 @@ func _on_npc_interacted(npc: Dictionary) -> void:
 		_dialog_action_cb = func() -> void:
 			_dialog_panel.visible = false
 			_on_backpack_sell_wholesale()
+	elif role == "mayor":
+		if GameState.village_level < 2:
+			var cost: int = ProgressionManager.VILLAGE_LV2_COST
+			_dialog_body.text = "Borgo Lv. 1 — Investi %d € per costruire la Nuova Ala Sud-Est, la scalinata sul lago, i festoni in piazza e attirare nuovi clienti (+15%% Bancarella, -15%% Fabbro, +15%% Ordini)!" % cost
+			_dialog_action_btn.text = "Potenzia Borgo a Lv. 2 (%d €)" % cost
+			_dialog_action_btn.disabled = (GameState.coins < cost)
+			_dialog_action_btn.visible = true
+			_dialog_action_cb = func() -> void:
+				var up_res: Dictionary = GameState.upgrade_village()
+				if bool(up_res.get("ok", false)):
+					_dialog_panel.visible = false
+					_world.rebuild_for_village_level()
+					_refresh_state()
+					_show_toast("Borgo Fiorito (Lv. 2) costruito! Nuova ala sud-est e festoni sbloccati!")
+				else:
+					_show_toast("Servono %d € per ampliare il Borgo!" % cost)
+		else:
+			_dialog_body.text = "Il nostro Borgo Fiorito (Lv. 2) splende! La nuova ala sul lago e i festoni stanno attirando clienti da tutta la valle. (Prossimo progetto: Locanda al Lv. 3!)"
+			_dialog_action_btn.visible = false
+			_dialog_action_cb = Callable()
 	else:
 		_dialog_action_btn.visible = false
 		_dialog_action_cb = Callable()
+	if role != "mayor":
+		_dialog_action_btn.disabled = false
 	_dialog_panel.visible = true
 
 
