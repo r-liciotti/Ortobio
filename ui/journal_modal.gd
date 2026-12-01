@@ -10,6 +10,155 @@ const ProgressionManagerScript := preload("res://core/progression_manager.gd")
 
 signal state_updated(toast_msg: String)
 
+
+class WeatherSkyWidget extends Control:
+	var _t: float = 0.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(0, 92)
+		clip_contents = true
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree():
+			return
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var tw: TimeWeatherManager = GameState.time_weather
+		if tw == null:
+			return
+		var w: float = size.x
+		var h: float = size.y
+		if w <= 4.0 or h <= 4.0:
+			return
+
+		var hour: float = clampf(tw.minutes_of_day / 60.0, 6.0, 24.0)
+		var day_t: float = clampf((hour - 6.0) / 18.0, 0.0, 1.0)
+		var wt: String = str(tw.weather_type)
+
+		# 1. Dynamic sky bands matching time of day + weather mood
+		var top_col := Color(0.28, 0.58, 0.90)
+		var bot_col := Color(0.64, 0.84, 0.98)
+		if hour < 8.5:
+			var k: float = clampf((hour - 6.0) / 2.5, 0.0, 1.0)
+			top_col = Color(0.32, 0.36, 0.64).lerp(Color(0.28, 0.58, 0.90), k)
+			bot_col = Color(0.96, 0.64, 0.44).lerp(Color(0.64, 0.84, 0.98), k)
+		elif hour > 17.5 and hour < 20.5:
+			var k: float = clampf((hour - 17.5) / 3.0, 0.0, 1.0)
+			top_col = Color(0.28, 0.58, 0.90).lerp(Color(0.12, 0.14, 0.30), k)
+			bot_col = Color(0.98, 0.58, 0.32).lerp(Color(0.24, 0.22, 0.42), k)
+		elif hour >= 20.5:
+			top_col = Color(0.08, 0.10, 0.24)
+			bot_col = Color(0.18, 0.20, 0.38)
+
+		if wt == "pioggia":
+			top_col = top_col.lerp(Color(0.26, 0.32, 0.40), 0.55)
+			bot_col = bot_col.lerp(Color(0.42, 0.48, 0.56), 0.55)
+		elif wt == "nuvoloso":
+			top_col = top_col.lerp(Color(0.46, 0.52, 0.60), 0.35)
+			bot_col = bot_col.lerp(Color(0.70, 0.74, 0.80), 0.35)
+		elif wt == "gelata" or wt == "neve":
+			top_col = top_col.lerp(Color(0.36, 0.54, 0.72), 0.40)
+			bot_col = bot_col.lerp(Color(0.78, 0.90, 0.98), 0.45)
+
+		var sky_h: float = h - 18.0
+		var bands: int = 8
+		for b: int in range(bands):
+			var frac: float = float(b) / float(bands - 1)
+			var y0: float = floor(sky_h * float(b) / float(bands))
+			var y1: float = ceil(sky_h * float(b + 1) / float(bands))
+			draw_rect(Rect2(0.0, y0, w, y1 - y0), top_col.lerp(bot_col, frac), true)
+
+		# 2. Twinkling stars at dusk/night
+		if hour >= 19.2:
+			var star_a: float = clampf((hour - 19.2) / 1.8, 0.0, 1.0)
+			for si: int in range(14):
+				var sx: float = fmod(float(si * 53 + 19), w - 12.0) + 6.0
+				var sy: float = fmod(float(si * 29 + 7), sky_h * 0.55) + 4.0
+				var twk: float = 0.55 + 0.45 * sin(_t * 2.8 + float(si) * 1.7)
+				draw_rect(Rect2(sx, sy, 2.0, 2.0), Color(1.0, 0.98, 0.84, star_a * twk), true)
+
+		# 3. Dotted Sun/Moon path arc from 06:00 (left) to 24:00 (right)
+		var arc_pad: float = 20.0
+		var arc_w: float = maxf(10.0, w - arc_pad * 2.0)
+		var base_y: float = sky_h - 10.0
+		var peak_h: float = sky_h - 24.0
+		for di: int in range(1, 16):
+			var dt: float = float(di) / 16.0
+			var ax: float = arc_pad + dt * arc_w
+			var ay: float = base_y - sin(dt * PI) * peak_h
+			draw_rect(Rect2(ax - 1.0, ay - 1.0, 2.0, 2.0), Color(1.0, 0.96, 0.82, 0.30), true)
+
+		# 4. Sun or Crescent Moon moving along the arc
+		var body_x: float = arc_pad + day_t * arc_w
+		var body_y: float = base_y - sin(day_t * PI) * peak_h
+		if hour < 20.0:
+			var sun_alpha: float = 0.55 if wt == "pioggia" else (0.78 if wt == "nuvoloso" else 1.0)
+			draw_circle(Vector2(body_x, body_y), 11.0, Color(1.0, 0.90, 0.42, 0.24 * sun_alpha))
+			draw_circle(Vector2(body_x, body_y), 6.5, Color(1.0, 0.92, 0.34, sun_alpha))
+			draw_circle(Vector2(body_x - 1.5, body_y - 1.5), 2.5, Color(1.0, 0.99, 0.80, sun_alpha))
+		else:
+			draw_circle(Vector2(body_x, body_y), 9.0, Color(0.84, 0.92, 1.0, 0.22))
+			draw_circle(Vector2(body_x, body_y), 5.5, Color(0.94, 0.96, 0.84, 1.0))
+			draw_circle(Vector2(body_x + 2.2, body_y - 1.2), 4.5, top_col.lerp(bot_col, 0.35))
+
+		# 5. Animated drifting clouds
+		var cloud_count: int = 2 if wt == "sole" else (5 if wt == "nuvoloso" or wt == "pioggia" else 3)
+		var cloud_col := Color(0.98, 0.98, 1.0, 0.86)
+		if wt == "pioggia":
+			cloud_col = Color(0.48, 0.54, 0.62, 0.92)
+		elif wt == "nuvoloso":
+			cloud_col = Color(0.82, 0.86, 0.90, 0.90)
+		elif hour >= 19.5:
+			cloud_col = cloud_col.darkened(0.45)
+
+		for ci: int in range(cloud_count):
+			var speed: float = 8.0 + float(ci % 3) * 4.5
+			var cx: float = fmod(float(ci * 68) + _t * speed, w + 44.0) - 22.0
+			var cy: float = 13.0 + float(ci % 3) * 11.0
+			draw_rect(Rect2(cx - 12.0, cy, 24.0, 6.0), cloud_col, true)
+			draw_rect(Rect2(cx - 8.0, cy - 4.0, 14.0, 5.0), cloud_col, true)
+
+		# 6. Live Weather Events (Rain streaks / Snow & Frost crystals)
+		if wt == "pioggia":
+			for ri: int in range(22):
+				var rx: float = fmod(float(ri * 29 + 11) - _t * 36.0 + w * 4.0, w)
+				var ry: float = fmod(float(ri * 17) + _t * 92.0, sky_h)
+				draw_line(Vector2(rx, ry), Vector2(rx - 2.5, ry + 6.0), Color(0.74, 0.88, 1.0, 0.78), 1.2)
+		elif wt == "neve" or wt == "gelata":
+			for fi: int in range(18):
+				var fx: float = fmod(float(fi * 37) + sin(_t * 1.8 + float(fi)) * 8.0 + w * 2.0, w)
+				var fy: float = fmod(float(fi * 19) + _t * 22.0, sky_h)
+				draw_rect(Rect2(fx, fy, 2.0, 2.0), Color(0.92, 0.98, 1.0, 0.88), true)
+
+		# 7. Cozy Valley Horizon Hills + Timeline Strip
+		var hill_col := Color(0.24, 0.46, 0.24) if hour < 19.5 else Color(0.10, 0.18, 0.16)
+		if wt == "gelata" or wt == "neve":
+			hill_col = hill_col.lerp(Color(0.84, 0.92, 0.98), 0.45)
+		draw_rect(Rect2(0.0, sky_h - 6.0, w, 6.0), hill_col, true)
+		draw_rect(Rect2(14.0, sky_h - 10.0, 52.0, 4.0), hill_col.lightened(0.08), true)
+		draw_rect(Rect2(w - 78.0, sky_h - 9.0, 64.0, 3.0), hill_col.lightened(0.06), true)
+
+		# Bottom time bar (06:00 - 12:00 - 18:00 - 24:00)
+		draw_rect(Rect2(0.0, sky_h, w, 18.0), Color(0.24, 0.15, 0.09, 0.94), true)
+		var bar_x: float = arc_pad + day_t * arc_w
+		draw_rect(Rect2(arc_pad, sky_h + 3.0, arc_w, 3.0), Color(0.46, 0.34, 0.22), true)
+		draw_rect(Rect2(arc_pad, sky_h + 3.0, day_t * arc_w, 3.0), Color(0.96, 0.78, 0.24), true)
+		draw_rect(Rect2(bar_x - 2.0, sky_h + 1.5, 4.0, 6.0), Color(1.0, 0.96, 0.80), true)
+
+		var font: Font = ThemeDB.fallback_font
+		if font != null:
+			for mk: Array in [[0.0, "06:00"], [0.333, "12:00"], [0.666, "18:00"], [1.0, "24:00"]]:
+				var mt: float = float(mk[0])
+				var ml: String = str(mk[1])
+				var mx: float = arc_pad + mt * arc_w - 11.0
+				draw_string(font, Vector2(mx, h - 2.0), ml, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.95, 0.88, 0.72))
+
+		# Outer crisp border
+		draw_rect(Rect2(0.0, 0.0, w, h), Color(0.28, 0.16, 0.08), false, 2.0)
+
 const SKILL_ICONS: Dictionary = {
 	"agilita": "res://assets/ui/hud_energy.png",
 	"destrezza": "res://assets/ui/icon_spade.png",
@@ -372,18 +521,77 @@ func _build_orders_tab() -> void:
 		row.add_child(btn)
 
 
+func _weather_icon_name(wt: String) -> String:
+	if wt == "pioggia":
+		return "weather_rain"
+	if wt == "nuvoloso":
+		return "weather_cloud"
+	if wt == "gelata" or wt == "neve":
+		return "weather_frost"
+	return "weather_sun"
+
+
 func _build_almanac_tab() -> void:
 	var tw: TimeWeatherManager = GameState.time_weather
 	if tw != null:
-		var w_card := _make_subcard(8.0, 6.0)
+		var w_card := _make_subcard(7.0, 6.0)
 		_content_vbox.add_child(w_card)
 		var wv := VBoxContainer.new()
-		wv.add_theme_constant_override("separation", 2)
+		wv.add_theme_constant_override("separation", 5)
 		w_card.add_child(wv)
-		wv.add_child(_make_line_lbl("Meteo & Previsioni", StardewUI.INK_HEADER, 12))
-		wv.add_child(_make_wrap_lbl("Oggi (%s G.%d): %s (%d°/%d°C)" % [tw.get_season_label(), tw.day_in_season, str(tw.weather_type).capitalize(), int(tw.temp_min), int(tw.temp_max)], StardewUI.INK_PRIMARY, 10))
+
+		var hdr_row := HBoxContainer.new()
+		wv.add_child(hdr_row)
+		var title_m := _make_line_lbl("Meteo · %s G.%d" % [tw.get_season_label(), tw.day_in_season], StardewUI.INK_HEADER, 12)
+		title_m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hdr_row.add_child(title_m)
+		hdr_row.add_child(_make_line_lbl(tw.get_formatted_time(), StardewUI.INK_PRIMARY, 11))
+
+		# Live Animated Sky & Weather Diorama!
+		var sky := WeatherSkyWidget.new()
+		wv.add_child(sky)
+
+		# Today & Tomorrow visual icon badges
+		var row_wt := HBoxContainer.new()
+		row_wt.add_theme_constant_override("separation", 6)
+		wv.add_child(row_wt)
+
 		var tom: Dictionary = tw.get_tomorrow_weather_snapshot()
-		wv.add_child(_make_wrap_lbl("Domani: %s (%d°/%d°C)" % [str(tom.get("weather_type", "sole")).capitalize(), int(tom.get("temp_min", 10)), int(tom.get("temp_max", 20))], StardewUI.INK_BLUE, 10))
+		for info: Dictionary in [
+			{
+				"prefix": "Oggi",
+				"wt": str(tw.weather_type),
+				"tmin": int(tw.temp_min),
+				"tmax": int(tw.temp_max),
+				"col": StardewUI.INK_PRIMARY,
+			},
+			{
+				"prefix": "Domani",
+				"wt": str(tom.get("weather_type", "sole")),
+				"tmin": int(tom.get("temp_min", 10)),
+				"tmax": int(tom.get("temp_max", 20)),
+				"col": StardewUI.INK_BLUE,
+			},
+		]:
+			var pill := HBoxContainer.new()
+			pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pill.add_theme_constant_override("separation", 4)
+			row_wt.add_child(pill)
+
+			var ic := TextureRect.new()
+			ic.texture = StardewUI.load_hud_icon(_weather_icon_name(str(info["wt"])))
+			ic.custom_minimum_size = Vector2(16, 16)
+			ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			pill.add_child(ic)
+
+			pill.add_child(_make_line_lbl("%s: %s %d°/%d°" % [
+				str(info["prefix"]),
+				str(info["wt"]).capitalize(),
+				int(info["tmin"]),
+				int(info["tmax"]),
+			], info["col"] as Color, 9))
 
 	_content_vbox.add_child(_make_line_lbl("Schede Colture & Collezione", StardewUI.INK_HEADER, 12))
 

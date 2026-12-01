@@ -33,6 +33,7 @@ class VillageWorld extends Control:
 	var farmer_sheet: Texture2D = null
 	var cloud_tex: Texture2D = null
 	var tractor_tex: Texture2D = null
+	var town_hall_tex: Texture2D = null
 	var daylight_tint: Color = Color.WHITE
 	var night_intensity: float = 0.0
 	var sun_shadow_params: Dictionary = {
@@ -71,6 +72,7 @@ class VillageWorld extends Control:
 		farmer_sheet = _build_farmer_lit_texture("res://assets/tiles/farmer_sheet.png")
 		cloud_tex = _load_tex("res://assets/tiles/cloud_shadows.png")
 		tractor_tex = _load_tex("res://assets/tiles/tractor.png")
+		town_hall_tex = _load_tex("res://assets/tiles/town_hall.png")
 		_setup_village_layout()
 		_init_clouds()
 
@@ -181,8 +183,11 @@ class VillageWorld extends Control:
 				continue
 			_blocked[Vector2i(gx, 21)] = true
 
-		# === UPPER TERRACE COTTAGES (80x96 3/4 top-down Stardew Cabin & Half-Timbered Farmhouse) ===
-		_props.append({"gx": 1.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(0, 208, 80, 96), "sort_y": 5.95 * TILE})
+		# === UPPER TERRACE: MUNICIPIO (Town Hall, West) & HALF-TIMBERED FARMHOUSE (East) ===
+		if town_hall_tex != null:
+			_props.append({"gx": 1.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(0, 0, 80, 96), "tex": town_hall_tex, "sort_y": 5.95 * TILE})
+		else:
+			_props.append({"gx": 1.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(0, 208, 80, 96), "sort_y": 5.95 * TILE})
 		_mark_blocked_rect(2, 3, 4, 3)
 		_props.append({"gx": 17.5, "gy": 0.375, "w": 5.0, "h": 6.0, "src": Rect2(80, 208, 80, 96), "sort_y": 5.95 * TILE})
 		_mark_blocked_rect(18, 3, 4, 3)
@@ -376,14 +381,14 @@ class VillageWorld extends Control:
 			},
 			{
 				"id": "npc_mayor",
-				"name": "Sindaco Lorenzo",
+				"name": "Sindaco Lorenzo (Municipio)",
 				"role": "mayor",
 				"sprite_idx": 0,
-				"pos": Vector2(12.5 * TILE, 9.8 * TILE),
-				"home": Vector2(12.5 * TILE, 9.8 * TILE),
+				"pos": Vector2(5.2 * TILE, 7.1 * TILE),
+				"home": Vector2(5.2 * TILE, 7.1 * TILE),
 				"roam": false,
 				"facing_left": false,
-				"dialogue": "Benvenuto in piazza! Parla con me quando vuoi investire per ampliare e far fiorire il nostro Borgo.",
+				"dialogue": "Benvenuto davanti al Municipio! Parla con me quando vuoi investire per ampliare e far fiorire il nostro Borgo.",
 				"stand_offset": Vector2(0.0, 16.0),
 			},
 		]
@@ -471,6 +476,15 @@ class VillageWorld extends Control:
 				var stand_pos: Vector2 = np + (npc["stand_offset"] as Vector2)
 				_walk_to_world(stand_pos)
 				return
+
+		# 2.4 Check Municipio (Town Hall, upper-west terrace) -> walks to Sindaco Lorenzo!
+		if Rect2(1.5 * TILE, 0.4 * TILE, 5.0 * TILE, 6.0 * TILE).has_point(wp):
+			for npc: Dictionary in _npcs:
+				if str(npc.get("role", "")) == "mayor":
+					_pending_interaction = {"kind": "npc", "data": npc}
+					var np_m: Vector2 = npc["pos"] as Vector2
+					_walk_to_world(np_m + (npc["stand_offset"] as Vector2))
+					return
 
 		# 2.5 Check Community Bulletin Board (x=14..15, y=8..9)
 		if Rect2(14.0 * TILE, 8.0 * TILE, 2.0 * TILE, 2.0 * TILE).has_point(wp):
@@ -849,7 +863,8 @@ class VillageWorld extends Control:
 				var pivot := Vector2(float(pr["gx"]) * TILE + pw * 0.5, float(pr["gy"]) * TILE + ph - 4.0)
 				var s_xf := base_xf * Transform2D(Vector2(1.0, 0.0), Vector2(-sh_skew, sh_sy), pivot)
 				draw_set_transform_matrix(s_xf)
-				draw_texture_rect_region(village_atlas, Rect2(-pw * 0.5, -ph + 4.0, pw, ph), pr["src"] as Rect2, sh_col)
+				var pr_tex: Texture2D = pr.get("tex", village_atlas) as Texture2D
+				draw_texture_rect_region(pr_tex, Rect2(-pw * 0.5, -ph + 4.0, pw, ph), pr["src"] as Rect2, sh_col)
 
 			for st: Dictionary in _stalls:
 				var sx_t: float = float(st.get("draw_x", st["gx"])) * TILE
@@ -886,6 +901,7 @@ class VillageWorld extends Control:
 				"kind": "prop",
 				"dst": Rect2(float(pr["gx"]) * TILE, float(pr["gy"]) * TILE, float(pr["w"]) * TILE, float(pr["h"]) * TILE),
 				"src": pr["src"] as Rect2,
+				"tex": pr.get("tex", village_atlas),
 				"lantern": bool(pr.get("lantern", false)),
 			})
 		for st: Dictionary in _stalls:
@@ -921,7 +937,8 @@ class VillageWorld extends Control:
 			var k: String = str(item["kind"])
 			if k == "prop" or k == "stall":
 				var d_r: Rect2 = item["dst"] as Rect2
-				draw_texture_rect_region(village_atlas, d_r, item["src"] as Rect2, tint)
+				var draw_tex: Texture2D = item.get("tex", village_atlas) as Texture2D
+				draw_texture_rect_region(draw_tex, d_r, item["src"] as Rect2, tint)
 				if k == "stall":
 					var sdata: Dictionary = item.get("data", {}) as Dictionary
 					if str(sdata.get("id", "")) == "player_stall":
@@ -971,9 +988,10 @@ class VillageWorld extends Control:
 		_draw_world_tag("Serra Semi", Vector2(20.0 * TILE, 5.2 * TILE), sc, off)
 		_draw_world_tag("Fucina", Vector2(4.0 * TILE, 12.2 * TILE), sc, off)
 		_draw_world_tag("Emporio", Vector2(20.0 * TILE, 12.2 * TILE), sc, off)
+		_draw_world_tag("Municipio", Vector2(4.0 * TILE, 0.55 * TILE), sc, off)
 		_draw_world_tag("Ordini", Vector2(15.0 * TILE, 7.7 * TILE), sc, off)
 		var mayor_tag: String = "Sindaco (!)" if (GameState.village_level < 2 and GameState.coins >= ProgressionManager.VILLAGE_LV2_COST) else "Sindaco"
-		_draw_world_tag(mayor_tag, Vector2(12.5 * TILE, 7.9 * TILE), sc, off)
+		_draw_world_tag(mayor_tag, Vector2(5.2 * TILE, 5.2 * TILE), sc, off)
 		if GameState.village_level >= 2:
 			_draw_world_tag("Nuova Ala Borgo", Vector2(20.5 * TILE, 21.5 * TILE), sc, off)
 
